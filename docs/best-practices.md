@@ -31,6 +31,7 @@ Any seed works, vague or detailed. Some things make the plan better faster:
 | **Numbers**: users, data size, latency, offline needs | Non-functional requirements decide the stack; numbers make the Stack Verdict sharp |
 | **What you already decided** | Claude keeps those as settled decisions instead of re-opening them |
 | **What you're unsure about** | Claude focuses research and grilling there |
+| **References**: mockups, screenshots, sketches, specs, links, sample data | Each one becomes cited requirements; a mockup pins layout, copy and states far better than words |
 
 Weak seed:
 
@@ -49,6 +50,13 @@ whether to chart client-side or pre-render.
 
 Both work. The second one skips about two grill rounds and gets a more specific Stack Verdict.
 
+### Attaching references
+
+- **Paste images directly** into the prompt: mockups, screenshots of an app you like, whiteboard photos. Claude reads each one and lists what it shows and what it leaves out.
+- **Say what each reference is for.** "R1 is the layout; ignore its colors, R2 is the palette" prevents Claude from treating every pixel as a requirement.
+- **Cover the states you care about.** A mockup usually shows only the happy path. If you have designs for empty, loading or error states, attach them; otherwise Claude will propose them as edge cases or ask you.
+- **Links work too.** Docs, a competitor's page, a GitHub issue. Name a product ("like Linear's inbox") and Claude researches it, but an actual screenshot is more precise.
+
 ## Answering grill rounds
 
 - Every question comes with a recommended answer. **"Yes" accepts it.** Answer a whole round with "yes to all except Q2: …".
@@ -62,7 +70,9 @@ The plan is grounded by design, which makes it checkable. Review it like a desig
 
 - [ ] **Objective:** is the done-condition something you could actually observe?
 - [ ] **Context:** do the `path:line` citations match your project? Open two or three of them.
+- [ ] **References:** is every attachment listed, and does each requirement drawn from one cite it?
 - [ ] **Requirements:** are the non-functional ones numbers, not adjectives?
+- [ ] **Edge Cases:** does every requirement have its edge cases or an explicit "none"? Think of the worst user you've had; is their case there?
 - [ ] **Stack Verdict:** does each justification name *this* project's requirements? Would it be just as true for any other project? If so, push back.
 - [ ] **Stack Verdict:** does every choice list real costs? An empty Cost is a red flag.
 - [ ] **Existing stack:** if the plan swaps a tool you already use, is the migration cost spelled out?
@@ -82,8 +92,8 @@ Weak (would fit any project):
 Strong (names this project):
 
 > **Frontend: Next.js 16 (App Router).**
-> *Fit:* R3 needs SEO-indexable product pages → static generation with on-demand revalidation ([docs](…)). R5 needs the existing Vercel account → zero-config deploy.
-> *Rivals:* Astro loses on R6 (authenticated dashboard with heavy client state, where islands become most of the app). Remix/React Router 7 meets R3 but has no ISR equivalent for R3's 50k product pages without a CDN layer.
+> *Fit:* Req 3 needs SEO-indexable product pages → static generation with on-demand revalidation ([docs](…)). Req 5 needs the existing Vercel account → zero-config deploy.
+> *Rivals:* Astro loses on Req 6 (authenticated dashboard with heavy client state, where islands become most of the app). Remix/React Router 7 meets Req 3 but has no ISR equivalent for its 50k product pages without a CDN layer.
 > *Cost:* App Router caching semantics are a known source of stale-data bugs ([issue](…)); countered in Pitfalls #2.
 > *Existing stack:* project already on Next.js 15, so this is a minor upgrade, not a switch.
 
@@ -102,14 +112,15 @@ Strong (names this project):
 
 - Add or remove template sections. A team might add "Accessibility", "Cost estimate" or "Rollout".
 - Change where the plan is saved, for example `docs/plans/<name>.md`.
-- Add house sources to step 2: an internal wiki, a company ADR repo.
+- Add house sources to step 3: an internal wiki, a company ADR repo.
 - Tighten the trigger list in the `description` if the offer fires too often for you.
 
 **Change carefully (load-bearing):**
 
 - The "Done when" lines. They prevent premature completion; weakening them makes plans shallower.
-- The facts-versus-decisions split in step 3. Merging them makes Claude ask you things it should look up.
+- The facts-versus-decisions split in step 4. Merging them makes Claude ask you things it should look up.
 - The rule that a justification fitting any project has failed. That one rule stops most generic stack advice.
+- The edge case sweep's fixed list. Replacing it with "consider edge cases" brings back happy-path plans; add classes freely, but keep the list.
 - Saving only after approval.
 
 Keep the `description` short: it sits in Claude's context in every session.
@@ -123,4 +134,5 @@ Keep the `description` short: it sits in Claude's context in every session.
 | Versions in the plan look outdated | Web access was blocked or unavailable during research | Allow web search/fetch for the session, or install the Firecrawl plugin, then ask Claude to re-check versions |
 | Grill questions are about facts | Claude skipped the lookup | Answer "look it up". Facts are its job |
 | Stack Verdict reads like marketing copy | The fails-for-any-project rule wasn't applied | Quote the rule back: "this justification would fit any project; redo it against my requirements" |
+| An attached image isn't reflected in the plan | The References section should list it | Point at it: "R2 isn't cited anywhere, redo step 1 for it" |
 | Plan is huge for a small task | The task didn't need a Master Plan | Skip the skill for small tasks; see "When to use it" |

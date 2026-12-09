@@ -6,7 +6,7 @@ A [Claude Code](https://claude.com/claude-code) skill that turns any prompt, fro
 /master-plan a habit tracker with streaks that works offline
 ```
 
-Claude doesn't start coding. It first reads your project, researches every technology the task touches against official docs and real-world issue reports, asks you only the questions it can't answer itself, and then hands you a plan. In that plan, every claim has a source, every phase has a done-condition, and every tech stack choice has to justify itself against the alternatives.
+Claude doesn't start coding. It first reads every mockup, screenshot, doc and link you attach, reads your project, researches every technology the task touches against official docs and real-world issue reports, asks you only the questions it can't answer itself, and then hands you a plan. In that plan, every claim has a source, every requirement has its edge cases, every phase has a done-condition, and every tech stack choice has to justify itself against the alternatives.
 
 ## Why it exists
 
@@ -22,17 +22,22 @@ master-plan front-loads all of that into one step you can read, challenge and ap
 
 ## How it works
 
-The skill runs five steps in order. Each step ends on an explicit completion criterion, so Claude can't hand-wave its way to the next one.
+The skill runs six steps in order. Each step ends on an explicit completion criterion, so Claude can't hand-wave its way to the next one.
 
 | Step | What Claude does | Done when |
 |---|---|---|
-| 1. Inspect | Reads manifests, lockfiles, config, entry points, tests, `README`/`CLAUDE.md`, ADRs and `git log` | Every statement about your project cites a `path:line` or command output |
-| 2. Research | Checks official docs, changelogs and specs, plus field knowledge from GitHub issues, migration guides and postmortems; checks current versions | Every technical claim has a source, every version is checked, task-specific gotchas are collected |
-| 3. Grill | Asks you the decisions only you can make, in batched rounds with a recommended answer for each | No decision is silently assumed |
-| 4. Write | Fills a fixed Master Plan template, including a **Stack Verdict** for each tech choice | Every section is grounded, every phase has a completion criterion |
-| 5. Confirm | Presents the full plan and revises until you approve, then saves `MASTER-PLAN.md` | You say yes |
+| 1. References | Reads every image, file and link you supplied; turns mockups into concrete layout, component, copy, color and state facts, and lists the states they leave out | Every reference is cited by what it contributed, or noted as not relevant |
+| 2. Inspect | Reads manifests, lockfiles, config, entry points, tests, `README`/`CLAUDE.md`, ADRs and `git log` | Every statement about your project cites a `path:line` or command output |
+| 3. Research | Checks official docs, changelogs and specs, plus field knowledge from GitHub issues, migration guides and postmortems; checks current versions | Every technical claim has a source, every version is checked, task-specific gotchas are collected |
+| 4. Grill | Asks you the decisions only you can make, in batched rounds with a recommended answer for each | No decision is silently assumed |
+| 5. Write | Fills a fixed Master Plan template, including an **Edge case sweep** per requirement and a **Stack Verdict** per tech choice | Every section is grounded, every requirement has its edge cases, every phase has a completion criterion |
+| 6. Confirm | Presents the full plan and revises until you approve, then saves `MASTER-PLAN.md` | You say yes |
 
 The full design rationale is in **[docs/how-it-works.md](docs/how-it-works.md)**.
+
+### Edge cases
+
+Every requirement is swept against a fixed set of edge-case classes: bad and boundary input, empty and first-run states, slow networks, retries and races, failures and offline, expired sessions and permissions, every viewport, long or translated text, accessibility, and existing data under a new schema. Each case gets its expected behavior and the test that proves it. When the right behavior is a product decision (what a sync conflict keeps, say), Claude asks you about it.
 
 ### The Stack Verdict
 
