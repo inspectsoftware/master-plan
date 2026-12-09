@@ -134,5 +134,5 @@ Keep the `description` short: it sits in Claude's context in every session.
 | Versions in the plan look outdated | Web access was blocked or unavailable during research | Allow web search/fetch for the session, or install the Firecrawl plugin, then ask Claude to re-check versions |
 | Grill questions are about facts | Claude skipped the lookup | Answer "look it up". Facts are its job |
 | Stack Verdict reads like marketing copy | The fails-for-any-project rule wasn't applied | Quote the rule back: "this justification would fit any project; redo it against my requirements" |
-| An attached image isn't reflected in the plan | The References section should list it | Point at it: "R2 isn't cited anywhere, redo step 1 for it" |
+| An attached image isn't reflected in the plan | Step 1 skimmed or skipped it | Point at it: "R2 isn't cited anywhere, redo step 1 for it" |
 | Plan is huge for a small task | The task didn't need a Master Plan | Skip the skill for small tasks; see "When to use it" |
