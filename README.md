@@ -1,6 +1,6 @@
 # master-plan
 
-A [Claude Code](https://claude.com/claude-code) skill that turns any prompt, from a half-sentence idea to a detailed spec, into a **Master Plan**: a researched, technically exact brief Claude shows you for confirmation before it writes any code.
+A [Claude Code](https://claude.com/claude-code) agent skill that turns any prompt, from a half-sentence idea to a detailed spec, into a **Master Plan**: a researched, technically exact brief Claude shows you for confirmation before it writes any code.
 
 ```
 /master-plan a habit tracker with streaks that works offline
