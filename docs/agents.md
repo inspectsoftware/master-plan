@@ -61,7 +61,7 @@ The skill names tools by what they do, and every capability it uses has a fallba
 - **Only the main agent asks.** Claude Code, Codex, VS Code, Factory and Devin don't give subagents a question tool, so subagents only research.
 - **No web access.** The agent still writes the plan, marks each unchecked claim `UNVERIFIED (no web access)`, and lists them all in the plan's **Unverified** section.
 - **No subagents.** The agent inspects and researches area by area instead of in parallel.
-- **Headless runs.** With no way to ask, the agent presents the plan and stops without saving `MASTER-PLAN.md`.
+- **Headless runs.** With no way to ask, the agent presents the plan and stops without saving it.
 
 ## Quirks worth knowing
 

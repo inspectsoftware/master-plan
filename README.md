@@ -33,7 +33,7 @@ The skill runs six steps in order. Each step ends on an explicit completion crit
 | 3. Research | Checks official docs, changelogs and specs, plus field knowledge from GitHub issues, migration guides and postmortems; checks current versions | Every technical claim has a source (or is flagged UNVERIFIED when the agent has no web access), and task-specific gotchas are collected |
 | 4. Grill | Always asks at least one round of questions, through the agent's question cards, each with a recommended answer | No decision is silently assumed |
 | 5. Write | Fills a fixed Master Plan template, including an **Edge case sweep** per requirement and a **Stack Verdict** per tech choice | Every section is grounded, every requirement has its edge cases, every phase has a completion criterion |
-| 6. Confirm | Presents the full plan, asks "Confirm / Request changes" as a question card, and revises until you confirm; then saves `MASTER-PLAN.md` | You confirm |
+| 6. Confirm | Presents the full plan, asks "Confirm / Request changes" as a question card, and revises until you confirm; then saves it to its own file in `master-plans/` | You confirm |
 
 The full design rationale is in **[docs/how-it-works.md](docs/how-it-works.md)**.
 
@@ -117,7 +117,7 @@ The skill works on its own. Two other skills make it better when they're install
 
 **Suggested automatically:** when you ask your agent to build a new feature, app, project, idea, UI, page or screen, it offers master-plan in one line before writing code. Say yes to plan first, or ignore it to go straight to coding.
 
-**After confirmation:** the plan is saved as `MASTER-PLAN.md` in the project root. Execute it in the same session, or start a fresh one with "implement MASTER-PLAN.md phase 1". A fresh session reads the plan without the research clutter.
+**After confirmation:** the plan is saved to its own file, `master-plans/YYYY-MM-DD-<slug>.md` (for example `master-plans/2026-12-15-qa-channel.md`), so plans never overwrite each other and the agent never has to ask where to put one. Execute it in the same session, or start a fresh one with "implement master-plans/2026-12-15-qa-channel.md phase 1". A fresh session reads the plan without the research clutter.
 
 **Agent tips:**
 

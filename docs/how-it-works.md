@@ -142,11 +142,13 @@ Close calls are stated as close calls, with the trade-off and the deciding facto
 
 ## Step 6: Present for confirmation
 
-The agent presents the full plan in chat, not a summary, then asks one question card: **Confirm (Recommended)** or **Request changes**. On a change request, it revises, presents the whole plan again, and asks again. Only an explicit confirmation counts; then it saves `MASTER-PLAN.md` to the project root. In a headless run with no way to ask, it presents the plan and stops without saving.
+The agent presents the full plan in chat, not a summary, then asks one question card: **Confirm (Recommended)** or **Request changes**. On a change request, it revises, presents the whole plan again, and asks again. Only an explicit confirmation counts; then it saves the plan to `master-plans/YYYY-MM-DD-<slug>.md`. In a headless run with no way to ask, it presents the plan and stops without saving.
 
 **Why save only after approval:** a saved file looks authoritative. Writing it before you agree would put an unreviewed plan where later sessions might treat it as decided.
 
 **Why a file at all:** implementation often runs better in a fresh session that reads only the plan, without the research transcript. The file is that hand-off.
+
+**Why one file per plan:** a single fixed `MASTER-PLAN.md` collides with the next plan: the agent has to stop and ask whether to overwrite, move or rename the old one. A dated file per plan never collides (a same-day duplicate gets `-2`), earlier plans stay intact as a decision log, and step 2 reads the ones that touch the new task so plans build on each other instead of contradicting each other.
 
 ## How the agent finds the skill
 

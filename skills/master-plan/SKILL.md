@@ -33,6 +33,7 @@ If the working directory holds code or project files, read them before assuming 
 - Manifests and lockfiles (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, ...) for the real stack and pinned versions.
 - Config: build, lint, CI, Docker, env examples, deploy files.
 - Entry points, module layout, the code the seed touches, and its tests.
+- Earlier Master Plans in `master-plans/` (and a legacy root `MASTER-PLAN.md`) that touch the seed: the new plan builds on their decisions or names where it departs from them.
 - `README`, agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, rules folders such as `.cursor/`, `.devin/`, `.kiro/`), ADRs, glossary, `git log` for recent direction.
 
 For a broad codebase, send read-only subagents in parallel, one per area, if your agent has them; otherwise work through the areas one at a time.
@@ -155,4 +156,10 @@ Done when every section is filled from steps 1–4, every reference is cited or 
 
 Present the full Master Plan in your reply. Then ask for confirmation through the question tool, in the question format: one question with the options "Confirm (Recommended)" and "Request changes". On "Request changes" or a typed change, revise and present the whole plan again, then ask again.
 
-Only an explicit confirmation from the user counts. On it, save the plan as `MASTER-PLAN.md` in the project root (or the working directory) so later sessions can execute from it. With no way to get an answer (a headless or one-shot run), present the plan and stop without saving it.
+Only an explicit confirmation from the user counts. On it, save the plan so later sessions can execute from it:
+
+- **Path**: `master-plans/YYYY-MM-DD-<slug>.md` in the project root (or the working directory), with today's date and a slug of 2–5 lowercase hyphenated words naming the plan, such as `master-plans/2026-12-15-qa-channel.md`. Create the folder when it is missing.
+- **Every plan gets its own file.** When the path is taken, append `-2`, `-3`, ... to the slug. Leave every existing plan exactly where and as it is, including a root `MASTER-PLAN.md` from older versions of this skill: saving never asks the user about earlier plans.
+- Tell the user the path you saved to.
+
+With no way to get an answer (a headless or one-shot run), present the plan and stop without saving it.
