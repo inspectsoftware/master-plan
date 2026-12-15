@@ -1,0 +1,12 @@
+{
+  "name": "master-plan",
+  "description": "Turn any prompt into a researched, grounded Master Plan with edge cases and a merciless tech stack verdict, confirmed before any code is written.",
+  "author": {
+    "name": "inspectsoftware",
+    "url": "https://github.com/inspectsoftware"
+  },
+  "homepage": "https://github.com/inspectsoftware/master-plan",
+  "repository": "https://github.com/inspectsoftware/master-plan",
+  "license": "MIT",
+  "keywords": ["planning", "agent-skills", "research", "spec"]
+}

@@ -1,13 +1,17 @@
 ---
 name: master-plan
-description: Turn a prompt, vague or detailed, into a researched, technically exact Master Plan, presented for the user's confirmation before any work starts. Use for /master-plan or a master plan request. Offer it, in one line before writing code, when the user asks to build a new feature, app, project, idea, UI, page, or screen.
+description: "Turn a prompt, vague or detailed, into a researched, technically exact Master Plan, presented for the user's confirmation before any work starts. Use when the user invokes master-plan by name or asks for a master plan. Offer it, in one line before writing code, when the user asks to build a new feature, app, project, idea, UI, page, or screen."
+license: MIT
+compatibility: "Any Agent Skills client. Best with web search, subagents, and a structured question tool; works without them."
 ---
 
-The user's prompt is the **seed**: the text after `/master-plan`, or the request in the conversation. Your job is to grow it into the **Master Plan**: the prompt rewritten so that an agent reading only the Master Plan understands the task completely and builds it right the first time. Depth beats brevity. There is no length limit; every section earns its length with technical substance, never padding.
+The user's prompt is the **seed**: the text after the skill's name, whatever your agent's trigger (`/master-plan`, `$master-plan`, `@master-plan`, `/skill:master-plan`, or "use the master-plan skill"), or the request in the conversation. Your job is to grow it into the **Master Plan**: the prompt rewritten so that an agent reading only the Master Plan understands the task completely and builds it right the first time. Depth beats brevity. There is no length limit; every section earns its length with technical substance, never padding.
 
 The Master Plan is grounded: every claim in it comes from the user's reference material, the inspected project, a cited primary source, or a decision the user made. Nothing rides on memory or guesswork.
 
 Work the steps in order. Implementation starts only after the user confirms the Master Plan.
+
+This skill names tools by what they do, because every agent calls them differently. Where a step uses a capability your agent lacks (subagents, web access, image reading, a question tool), take the fallback the step gives.
 
 ## 1. Read the references
 
@@ -18,7 +22,7 @@ Turn each reference into concrete, citable facts:
 - **Images**: layout and hierarchy, every component, visible text and copy, colors (hex values where readable), typography, spacing, iconography, and every state shown. Then list what the image leaves out (hover, focus, loading, empty, error, other viewports): those gaps feed the Edge Cases section and the grill.
 - **Files and links**: the requirements, constraints, data shapes, and decisions they contain.
 
-A reference the user names without supplying ("like Linear's inbox") is researched in step 3. A reference you cannot open is reported to the user, never guessed at. Where a reference conflicts with the seed, another reference, or the codebase, the conflict becomes a grill question.
+A reference the user names without supplying ("like Linear's inbox") is researched in step 3. A reference you cannot open, including an image your model cannot see, is reported to the user, never guessed at. Where a reference conflicts with the seed, another reference, or the codebase, the conflict becomes a grill question.
 
 Done when every reference is either cited by the facts it contributed or noted as not relevant, with the reason. No references makes this step a one-line note: none supplied.
 
@@ -29,27 +33,43 @@ If the working directory holds code or project files, read them before assuming 
 - Manifests and lockfiles (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, ...) for the real stack and pinned versions.
 - Config: build, lint, CI, Docker, env examples, deploy files.
 - Entry points, module layout, the code the seed touches, and its tests.
-- `README`, `CLAUDE.md` / `AGENTS.md`, ADRs, glossary, `git log` for recent direction.
+- `README`, agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, rules folders such as `.cursor/`, `.devin/`, `.kiro/`), ADRs, glossary, `git log` for recent direction.
 
-For a broad codebase, dispatch Explore subagents in parallel, one per area.
+For a broad codebase, send read-only subagents in parallel, one per area, if your agent has them; otherwise work through the areas one at a time.
 
 Done when every statement the Master Plan makes about the existing project cites a `path:line` or command output, and you can name the project's conventions (style, patterns, test approach) the plan must follow. An empty directory makes this step a one-line note: greenfield.
 
 ## 3. Research
 
-List every technology, library, API, protocol, platform, and domain constraint the seed and references touch, plus every reference named but not supplied, then research each against **primary sources**: official docs, release notes, changelogs, specs, source code. Add **field knowledge**, what practitioners learned the hard way: GitHub issues, migration guides, postmortems, known bugs, performance and limits data. Use the `firecrawl:read-docs` skill for library docs when it is installed, web search and fetch for the rest; send independent topics to parallel subagents.
+List every technology, library, API, protocol, platform, and domain constraint the seed and references touch, plus every reference named but not supplied, then research each against **primary sources**: official docs, release notes, changelogs, specs, source code. Add **field knowledge**, what practitioners learned the hard way: GitHub issues, migration guides, postmortems, known bugs, performance and limits data. Use your web search and fetch tools, and a documentation tool when one is installed (such as Firecrawl's `read-docs`); send independent topics to parallel subagents when your agent has them. When one web tool fails or runs out of credits, switch to another.
 
 Check current versions as of today: model memory lags releases, renames, deprecations, and changed defaults.
 
-Done when every technical claim in the Master Plan carries a source link or a `path:line`, every version is checked, and you have collected the gotchas that would bite this specific task.
+Without any web access, keep going: mark each claim you could not check `UNVERIFIED (no web access)` and list every such claim in the Master Plan's Unverified section, so the user knows exactly what to check.
 
-## 4. Grill for missing decisions
+Done when every technical claim in the Master Plan carries a source link, a `path:line`, or an UNVERIFIED mark, every version is checked or marked, and you have collected the gotchas that would bite this specific task.
 
-Separate what you found from what only the user can decide: scope, target users, platforms, scale, budget, hosting, deadlines, existing accounts or infrastructure, quality bar, conflicts between references, and edge-case behavior that is a product choice (what a sync conflict keeps, what happens at a quota). Facts are yours to find; decisions are theirs.
+## 4. Grill the user
 
-When any decision is open and the seed plus steps 1–3 cannot settle it, invoke the `grilling` skill (what `/grill-me` runs) and work its rounds until its frontier is empty. Without `grilling` installed, run the rounds yourself: ask every question you can ask now in one numbered batch, each with your recommended answer, wait for the answers, then ask the questions they unblock. Research new facts the answers open up before moving on.
+Every run grills the user in at least one round. Separate what you found from what only the user can decide: scope, target users, platforms, scale, budget, hosting, deadlines, existing accounts or infrastructure, quality bar, conflicts between references, and edge-case behavior that is a product choice (what a sync conflict keeps, what happens at a quota). Facts are yours to find; decisions are theirs.
+
+Work in **rounds**. Each round asks every decision whose prerequisites are already settled; the answers unblock the next round. Research new facts the answers open up before the next round. When the seed and steps 1–3 leave nothing open, the single round confirms the riskiest assumptions and the biggest stack choices. If the `grilling` skill is installed, follow its method for building rounds, and still ask through the question tool below.
+
+Ask every round through your agent's question tool, in the question format below. Only the main agent asks; subagents research and report back.
 
 Done when no decision is silently assumed: each is answered by the user, or listed in the Master Plan's Assumptions section with your recommended default.
+
+### Question format
+
+Your **question tool** is the built-in tool that shows the user clickable answer choices, for example `AskUserQuestion`, `request_user_input`, `ask_user`, `askQuestions`, `question`, `AskUser`, `ask_question`, or `ask_user_question`. Write every question so it works on any of them:
+
+- **Per call**: as many questions as your tool allows, 3 when you do not know its limit. A tool that takes one question gets one call per question, each question readable on its own.
+- **Question**: one sentence, at most 200 characters, ending in "?". Name the thing being decided, so the question stands alone.
+- **Header**: a unique label of at most 12 characters.
+- **Options**: 2–3 mutually exclusive choices, single-select, labels of 1–5 words. Put your recommended option first and end its label with "(Recommended)". Add a one-sentence description with the trade-off where the tool allows; the label alone must still make sense.
+- Leave out an "Other" option: every question tool adds free-text entry itself. A typed answer is a real answer and may open new questions.
+
+**Fallback**: when no question tool is available, or it errors, or it returns a skipped or canned answer (an autopilot "user not available"), ask the round as numbered plain-text questions, each followed by your recommended answer, worded so "yes" accepts it. A skipped or canned answer is never consent: record that decision under Assumptions.
 
 ## 5. Write the Master Plan
 
@@ -57,6 +77,9 @@ Use this structure. Drop a section only when it truly has no content for this ta
 
 ```markdown
 # Master Plan: <name>
+
+## Unverified
+Every claim marked UNVERIFIED in step 3, with what would verify it. Omit when empty.
 
 ## Objective
 What gets built or changed, for whom, and the observable outcome that marks it done.
@@ -130,4 +153,6 @@ Done when every section is filled from steps 1–4, every reference is cited or 
 
 ## 6. Present for confirmation
 
-Present the full Master Plan in your reply, then ask the user to confirm it or name changes. Revise and re-present until they confirm. On confirmation, save it as `MASTER-PLAN.md` in the project root (or the working directory) so later sessions can execute from it.
+Present the full Master Plan in your reply. Then ask for confirmation through the question tool, in the question format: one question with the options "Confirm (Recommended)" and "Request changes". On "Request changes" or a typed change, revise and present the whole plan again, then ask again.
+
+Only an explicit confirmation from the user counts. On it, save the plan as `MASTER-PLAN.md` in the project root (or the working directory) so later sessions can execute from it. With no way to get an answer (a headless or one-shot run), present the plan and stop without saving it.

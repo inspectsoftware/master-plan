@@ -1,6 +1,6 @@
 # How master-plan works
 
-This document explains every part of [`SKILL.md`](../SKILL.md): what each step makes Claude do, and why it is written the way it is. Read it before you customize the skill, so you know which load-bearing parts you're changing.
+This document explains every part of [`SKILL.md`](../skills/master-plan/SKILL.md): what each step makes the agent do, and why it is written the way it is. Read it before you customize the skill, so you know which load-bearing parts you're changing.
 
 ## The core idea: a grounded plan
 
@@ -16,17 +16,17 @@ The skill calls the user's prompt the **seed** and the output the **Master Plan*
 
 Each of the six steps ends with a "Done when …" line. That is deliberate.
 
-Agents tend toward **premature completion**: once later steps are visible, attention slides toward finishing, and the current step gets closed on a vague feeling of "understanding reached". A checkable criterion pushes back. "Every statement about the existing project cites a `path:line`" is binary: either every statement has a citation or it doesn't. Claude can verify it, and so can you.
+Agents tend toward **premature completion**: once later steps are visible, attention slides toward finishing, and the current step gets closed on a vague feeling of "understanding reached". A checkable criterion pushes back. "Every statement about the existing project cites a `path:line`" is binary: either every statement has a citation or it doesn't. The agent can verify it, and so can you.
 
 The criteria are also *demanding* on purpose. "Every technical claim carries a source" forces far more research than "research the stack" would, because the agent can't stop until the last claim is covered.
 
 ## Step 1: Read the references
 
-**What happens:** Claude reads everything you supplied beside the prompt (images, PDFs, docs, specs, data samples, code, links) and numbers them R1, R2, … so the plan can cite them.
+**What happens:** The agent reads everything you supplied beside the prompt (images, PDFs, docs, specs, data samples, code, links) and numbers them R1, R2, … so the plan can cite them.
 
-Images get the most care, because they carry the most implicit requirements. A mockup is turned into concrete facts: layout and hierarchy, every component, visible text, colors (hex values where readable), typography, spacing, icons, and every state shown. Then Claude lists what the image *doesn't* show: hover, focus, loading, empty, error, other screen sizes. A mockup almost always shows the happy path on one screen size. Those gaps go straight into the Edge Cases section and the grill.
+Images get the most care, because they carry the most implicit requirements. A mockup is turned into concrete facts: layout and hierarchy, every component, visible text, colors (hex values where readable), typography, spacing, icons, and every state shown. Then the agent lists what the image *doesn't* show: hover, focus, loading, empty, error, other screen sizes. A mockup almost always shows the happy path on one screen size. Those gaps go straight into the Edge Cases section and the grill.
 
-A reference you only name ("like Linear's inbox") is researched in step 3. A file Claude can't open is reported to you instead of guessed at. If a reference conflicts with your prompt, another reference, or the codebase, the conflict becomes a question for you.
+A reference you only name ("like Linear's inbox") is researched in step 3. A file the agent can't open is reported to you instead of guessed at. If a reference conflicts with your prompt, another reference, or the codebase, the conflict becomes a question for you.
 
 **Why:** your attachments are the most direct statement of what you want, and they're easy to skim past. Without this step, a pasted mockup might get a glance; with it, every element becomes a cited requirement you can trace.
 
@@ -34,40 +34,56 @@ A reference you only name ("like Linear's inbox") is researched in step 3. A fil
 
 ## Step 2: Inspect the project
 
-**What happens:** if the working directory has code, Claude reads it before assuming anything. That covers manifests and lockfiles (the real stack and pinned versions), build, lint, CI and deploy config, entry points, the code the task touches and its tests, and the project's own docs: `README`, `CLAUDE.md`/`AGENTS.md`, ADRs, a glossary, and recent `git log`.
+**What happens:** if the working directory has code, the agent reads it before assuming anything. That covers manifests and lockfiles (the real stack and pinned versions), build, lint, CI and deploy config, entry points, the code the task touches and its tests, and the project's own docs: `README`, `CLAUDE.md`/`AGENTS.md`, ADRs, a glossary, and recent `git log`.
 
 **Why:** an agent that proposes a new state library next to the one already installed, or writes Jest tests in a Vitest project, has skipped this step. The lockfile is the truth about versions. `package.json` ranges are not. Recent commits show where the project is heading, which README files rarely do.
 
-**Large codebases:** Claude sends Explore subagents in parallel, one per area. That keeps the main context for planning instead of filling it with file dumps.
+**Large codebases:** agents with subagents send read-only ones in parallel, one per area. That keeps the main context for planning instead of filling it with file dumps. Agents without subagents work through the areas one at a time.
 
 **Greenfield:** an empty directory makes this step a one-line note, and the plan's Context section says "greenfield".
 
 ## Step 3: Research
 
-**What happens:** Claude lists every technology, library, API, protocol, platform and domain constraint in the task and its references, plus any reference you named but didn't attach, and researches each against two kinds of source:
+**What happens:** The agent lists every technology, library, API, protocol, platform and domain constraint in the task and its references, plus any reference you named but didn't attach, and researches each against two kinds of source:
 
 - **Primary sources:** official docs, release notes, changelogs, specs, source code. These say what the tool *claims* to do.
 - **Field knowledge:** GitHub issues, migration guides, postmortems, known bugs, measured limits. These say what happens when people actually use it: the memory leak in version 4.2, the rate limit the docs bury, the SSR edge case that only shows up in production.
 
 The original prompt for this skill asked for "technical/real-experience knowledge". Field knowledge is the "real-experience" half, and it ends up in the plan's **Pitfalls** section with a source and a countermeasure for each entry.
 
-**Versions are checked, not remembered.** A model's training data always lags the ecosystem. The skill makes Claude look up current versions instead of writing down the ones it remembers.
+**Versions are checked, not remembered.** A model's training data always lags the ecosystem. The skill makes the agent look up current versions instead of writing down the ones it remembers.
 
-**Parallelism:** independent topics, like a database driver and a charting library, go to parallel subagents, so research time grows with the deepest topic rather than the sum of all of them.
+**Parallelism:** independent topics, like a database driver and a charting library, go to parallel subagents where the agent has them, so research time grows with the deepest topic rather than the sum of all of them.
 
-## Step 4: Grill for missing decisions
+**No web access:** some agents can't search the web (Cline, for example, can only fetch a page it's given). The skill doesn't stall or fall back on memory silently. Each claim it couldn't check is marked `UNVERIFIED (no web access)` and listed in the plan's **Unverified** section, at the very top, so you know exactly what to check before building. When one web tool runs out of credits mid-run, the agent switches to another before marking anything.
 
-**What happens:** Claude separates **facts**, which it can find, from **decisions**, which only you can make: scope, target users, platforms, scale, budget, hosting, deadlines, existing infrastructure, quality bar.
+## Step 4: Grill the user
 
-If any decision is still open after steps 1 to 3, Claude runs the [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill. `grilling` maps decisions as a tree and asks them in rounds: everything answerable right now goes in one numbered batch, each question with a recommended answer, and the questions that depend on those answers wait for the next round. Without `grilling` installed, Claude runs a simplified version of the same rounds itself.
+**What happens:** the agent separates **facts**, which it can find, from **decisions**, which only you can make: scope, target users, platforms, scale, budget, hosting, deadlines, existing infrastructure, quality bar, conflicts between references, and edge-case behavior that is a product choice. Then it asks you the decisions, in rounds.
 
-**Why ask in rounds:** asking one question at a time is slow. Asking everything at once forces you to answer questions whose shape depends on earlier answers. A batch of the current frontier with recommendations lets you answer a whole round with "yes to all except Q3".
+**Every run asks at least one round.** Even when the prompt and the research seem to settle everything, the agent confirms the riskiest assumptions and the biggest stack choices with you. An agent that decides everything alone is exactly the failure this skill exists to prevent; one round of confirmation is cheap insurance.
 
-**Why the grill is conditional:** a detailed seed in a well-documented repo may leave nothing to decide. Grilling anyway would waste your time.
+**Rounds:** each round asks every decision whose prerequisites are already settled; the answers unblock the next round. Asking one question at a time is slow, and asking everything at once forces you to answer questions whose shape depends on earlier answers. If the [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill is installed, the agent uses its design-tree method to build the rounds.
 
-**Why `grilling` and not `/grill-me`:** `grill-me` is a user-only skill (`disable-model-invocation: true`), so no other skill can call it. It does nothing but call `grilling`, so the behaviour is identical.
+### Question cards
 
-**Done when:** no decision is silently assumed. Each one is answered by you, or listed in the plan's **Assumptions** section with Claude's recommended default, so you can see and overturn it during review.
+Questions go through the agent's built-in question tool: the clickable card Claude Code shows with `AskUserQuestion`, and its equivalents (`request_user_input` in Codex, `ask_user` in Gemini CLI, `askQuestions` in VS Code, `question` in OpenCode, `AskUser` in Factory, and others; see [agents.md](agents.md)). Every tool has different limits, so the skill writes questions to fit all of them:
+
+| Rule | Why |
+|---|---|
+| One sentence, at most 200 characters, ending in "?" | VS Code's limit; Gemini and Kimi expect a question mark |
+| A unique header of at most 12 characters | The tightest limit (Claude Code, Codex, Kimi); VS Code keys answers by header |
+| 2–3 options, single-select, labels of 1–5 words | Codex allows only 2–3 options; several tools have no multi-select |
+| Recommended option first, labelled "(Recommended)" | The convention in Codex and OpenCode, and it lets you accept with one click |
+| Descriptions optional, never essential | Cline, Roo, Amp and Factory show plain options without descriptions |
+| No "Other" option | Every tool adds free-text entry itself |
+| As many questions per call as the tool allows (3 if unknown); one call per question when the tool takes one | Limits range from 1 (Cline, Roo, Amp) to 4 (Claude Code, Gemini, Kimi) |
+
+**Fallback:** when there's no question tool (Kiro, Goose, Codex outside Plan mode, headless runs, some Grok models), or the tool errors, or it returns a skipped or canned answer (VS Code Autopilot replies "user not available"), the agent asks numbered plain-text questions, each with a recommended answer you can accept with "yes". It never writes a lettered multiple-choice menu, which Codex's own instructions forbid. A skipped or canned answer is never treated as consent: that decision goes under Assumptions.
+
+**Only the main agent asks.** Claude Code, Codex, VS Code, Factory and Devin don't give subagents a question tool, so subagents only research.
+
+**Done when:** no decision is silently assumed. Each one is answered by you, or listed in the plan's **Assumptions** section with the agent's recommended default, so you can see and overturn it during review.
 
 ## Step 5: Write the Master Plan
 
@@ -75,6 +91,7 @@ The template is fixed, so every Master Plan reads the same way and you know wher
 
 | Section | What it holds | Why it's there |
 |---|---|---|
+| Unverified | Claims the agent couldn't check without web access, and what would verify them | Puts the weak spots first, where you can't miss them |
 | Objective | What, for whom, and the observable outcome that means done | A plan with no finish line drifts |
 | References | R1, R2, …: what each contributed and where it's used | Makes your attachments traceable into requirements |
 | Context | Current state with `path:line`, constraints, conventions | Ties the plan to the real codebase |
@@ -94,7 +111,7 @@ Sections are dropped only when they genuinely don't apply. A bug fix has no Tech
 
 ### The edge case sweep
 
-Edge cases are where plans usually go thin. A requirement like "users can upload a profile photo" reads as done until someone uploads a 40 MB HEIC on a flaky connection with an expired session. The sweep makes Claude check every requirement against a fixed list of classes:
+Edge cases are where plans usually go thin. A requirement like "users can upload a profile photo" reads as done until someone uploads a 40 MB HEIC on a flaky connection with an expired session. The sweep makes the agent check every requirement against a fixed list of classes:
 
 - **Input:** empty, missing, invalid, duplicate, malicious, boundary values, very long text.
 - **First run and empty state:** no data, no account, nothing configured.
@@ -125,26 +142,37 @@ Close calls are stated as close calls, with the trade-off and the deciding facto
 
 ## Step 6: Present for confirmation
 
-Claude presents the full plan in chat, not a summary, and asks you to confirm or name changes. It revises and presents it again until you approve. Only then does it save `MASTER-PLAN.md` to the project root.
+The agent presents the full plan in chat, not a summary, then asks one question card: **Confirm (Recommended)** or **Request changes**. On a change request, it revises, presents the whole plan again, and asks again. Only an explicit confirmation counts; then it saves `MASTER-PLAN.md` to the project root. In a headless run with no way to ask, it presents the plan and stops without saving.
 
 **Why save only after approval:** a saved file looks authoritative. Writing it before you agree would put an unreviewed plan where later sessions might treat it as decided.
 
 **Why a file at all:** implementation often runs better in a fresh session that reads only the plan, without the research transcript. The file is that hand-off.
 
-## How Claude finds the skill
+## How the agent finds the skill
 
-The skill's `description` frontmatter is always in Claude's context. It's what decides when the skill fires:
+The skill's `description` frontmatter is what decides when the skill fires. Most agents keep it in context in every session:
 
 ```
-Use for /master-plan or a master plan request. Offer it, in one line before
-writing code, when the user asks to build a new feature, app, project, idea,
-UI, page, or screen.
+Use when the user invokes master-plan by name or asks for a master plan.
+Offer it, in one line before writing code, when the user asks to build a new
+feature, app, project, idea, UI, page, or screen.
 ```
 
 That gives three triggers:
 
-- `/master-plan …` runs it directly.
+- Invoking it by name runs it directly. The syntax depends on the agent: `/master-plan` (Claude Code, Copilot, Grok Build, Devin, Kiro, Cline, Factory, Junie), `$master-plan` (Codex), `@master-plan` (OpenCode), `/skill:master-plan` (Kimi), or "use the master-plan skill" (Gemini CLI, Goose).
 - Asking for "a master plan" runs it.
-- Asking to build something new makes Claude *offer* it in one line, which you can accept or ignore.
+- Asking to build something new makes the agent *offer* it in one line, which you can accept or ignore.
 
 The offer is an offer on purpose. Running a full research pass on every "add a button" request would be slow and annoying. Offering lets you decide when the task is big enough to need it.
+
+Codex 0.176+ is the exception: it shows the model skill names without descriptions, so offers depend on the name alone. That's one reason the skill keeps the plain, descriptive name `master-plan`.
+
+## Why it works on every agent
+
+The skill is written against the [Agent Skills spec](https://agentskills.io/specification), not against one agent:
+
+- **Spec-only frontmatter.** `name`, `description`, `license` and `compatibility`. Claude.ai and the spec's validator reject any other field, and other agents ignore what they don't know.
+- **Tools named by what they do.** "Your question tool", "your web search and fetch tools", "subagents if your agent has them", with real tool names only as examples.
+- **A fallback for every capability.** No question tool: numbered questions. No web: the Unverified section. No subagents: one area at a time. Headless: present and stop.
+- **One folder per skill.** `skills/master-plan/SKILL.md`, so the folder name always matches `name`, which the spec and strict validators require.

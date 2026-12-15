@@ -1,0 +1,15 @@
+{
+  "name": "inspectsoftware",
+  "description": "Plugins by inspectsoftware: master-plan, a researched planning skill for AI coding agents.",
+  "owner": {
+    "name": "inspectsoftware",
+    "url": "https://github.com/inspectsoftware"
+  },
+  "plugins": [
+    {
+      "name": "master-plan",
+      "source": "./",
+      "description": "Turn any prompt into a researched, grounded Master Plan with edge cases and a merciless tech stack verdict, confirmed before any code is written."
+    }
+  ]
+}

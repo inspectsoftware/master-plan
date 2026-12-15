@@ -1,12 +1,14 @@
 # master-plan
 
-A [Claude Code](https://claude.com/claude-code) agent skill that turns any prompt, from a half-sentence idea to a detailed spec, into a **Master Plan**: a researched, technically exact brief Claude shows you for confirmation before it writes any code.
+An [agent skill](https://agentskills.io) for AI coding agents (Claude Code, Codex, Gemini CLI, GitHub Copilot, Grok Build, OpenCode, Devin, Kiro and [more](docs/agents.md)) that turns any prompt, from a half-sentence idea to a detailed spec, into a **Master Plan**: a researched, technically exact brief your agent shows you for confirmation before it writes any code.
 
 ```
 /master-plan a habit tracker with streaks that works offline
 ```
 
-Claude doesn't start coding. It first reads every mockup, screenshot, doc and link you attach, reads your project, researches every technology the task touches against official docs and real-world issue reports, asks you only the questions it can't answer itself, and then hands you a plan. In that plan, every claim has a source, every requirement has its edge cases, every phase has a done-condition, and every tech stack choice has to justify itself against the alternatives.
+The agent doesn't start coding. It first reads every mockup, screenshot, doc and link you attach, reads your project, researches every technology the task touches against official docs and real-world issue reports, grills you on the decisions only you can make, and then hands you a plan. In that plan, every claim has a source, every requirement has its edge cases, every phase has a done-condition, and every tech stack choice has to justify itself against the alternatives.
+
+Questions arrive as clickable cards in agents that have a question tool (Claude Code's `AskUserQuestion`, Codex's `request_user_input`, Gemini's `ask_user`, and so on), and as numbered questions with a recommended answer everywhere else.
 
 ## Why it exists
 
@@ -22,22 +24,22 @@ master-plan front-loads all of that into one step you can read, challenge and ap
 
 ## How it works
 
-The skill runs six steps in order. Each step ends on an explicit completion criterion, so Claude can't hand-wave its way to the next one.
+The skill runs six steps in order. Each step ends on an explicit completion criterion, so the agent can't hand-wave its way to the next one.
 
-| Step | What Claude does | Done when |
+| Step | What the agent does | Done when |
 |---|---|---|
 | 1. References | Reads every image, file and link you supplied; turns mockups into concrete layout, component, copy, color and state facts, and lists the states they leave out | Every reference is cited by what it contributed, or noted as not relevant |
-| 2. Inspect | Reads manifests, lockfiles, config, entry points, tests, `README`/`CLAUDE.md`, ADRs and `git log` | Every statement about your project cites a `path:line` or command output |
-| 3. Research | Checks official docs, changelogs and specs, plus field knowledge from GitHub issues, migration guides and postmortems; checks current versions | Every technical claim has a source, every version is checked, task-specific gotchas are collected |
-| 4. Grill | Asks you the decisions only you can make, in batched rounds with a recommended answer for each | No decision is silently assumed |
+| 2. Inspect | Reads manifests, lockfiles, config, entry points, tests, `README`, agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, ...), ADRs and `git log` | Every statement about your project cites a `path:line` or command output |
+| 3. Research | Checks official docs, changelogs and specs, plus field knowledge from GitHub issues, migration guides and postmortems; checks current versions | Every technical claim has a source (or is flagged UNVERIFIED when the agent has no web access), and task-specific gotchas are collected |
+| 4. Grill | Always asks at least one round of questions, through the agent's question cards, each with a recommended answer | No decision is silently assumed |
 | 5. Write | Fills a fixed Master Plan template, including an **Edge case sweep** per requirement and a **Stack Verdict** per tech choice | Every section is grounded, every requirement has its edge cases, every phase has a completion criterion |
-| 6. Confirm | Presents the full plan and revises until you approve, then saves `MASTER-PLAN.md` | You say yes |
+| 6. Confirm | Presents the full plan, asks "Confirm / Request changes" as a question card, and revises until you confirm; then saves `MASTER-PLAN.md` | You confirm |
 
 The full design rationale is in **[docs/how-it-works.md](docs/how-it-works.md)**.
 
 ### Edge cases
 
-Every requirement is swept against a fixed set of edge-case classes: bad and boundary input, empty and first-run states, slow networks, retries and races, failures and offline, expired sessions and permissions, every viewport, long or translated text, accessibility, and existing data under a new schema. Each case gets its expected behavior and the test that proves it. When the right behavior is a product decision (what a sync conflict keeps, say), Claude asks you about it.
+Every requirement is swept against a fixed set of edge-case classes: bad and boundary input, empty and first-run states, slow networks, retries and races, failures and offline, expired sessions and permissions, every viewport, long or translated text, accessibility, and existing data under a new schema. Each case gets its expected behavior and the test that proves it. When the right behavior is a product decision (what a sync conflict keeps, say), the agent asks you about it.
 
 ### The Stack Verdict
 
@@ -52,23 +54,53 @@ A justification that would fit any project gets rewritten until it names this on
 
 ## Install
 
-The repo *is* the skill folder: clone it straight into your skills directory.
+### Any agent: one command
 
-**macOS / Linux**
+[`npx skills`](https://github.com/vercel-labs/skills) (Node 22.20+) installs into about 70 agents:
 
 ```bash
-git clone https://github.com/inspectsoftware/master-plan ~/.claude/skills/master-plan
+npx skills add inspectsoftware/master-plan -g -a <agent>
 ```
 
-**Windows (PowerShell)**
+`-g` installs for your user (leave it out to install into the current project). On Windows without symlink support, add `--copy`. Install for one target per agent: several agents read more than one skills folder, and two copies make the skill show up twice.
 
-```powershell
-git clone https://github.com/inspectsoftware/master-plan "$env:USERPROFILE\.claude\skills\master-plan"
-```
+GitHub CLI 2.90+ works too: `gh skill install inspectsoftware/master-plan master-plan --agent <agent> --scope user`.
 
-**One project only:** clone into `<project>/.claude/skills/master-plan` instead and commit it, so everyone on the project gets it.
+### Per agent
 
-Update later with `git pull` inside that folder.
+| Agent | Install | Trigger |
+|---|---|---|
+| **Claude Code** | `npx skills add inspectsoftware/master-plan -g -a claude-code` | `/master-plan <prompt>` |
+| **Codex** (CLI, IDE, ChatGPT desktop) | `npx skills add inspectsoftware/master-plan -g -a codex` | `$master-plan <prompt>` |
+| **Gemini CLI** | `gemini skills install https://github.com/inspectsoftware/master-plan --path skills` | "use the master-plan skill to plan …" |
+| **GitHub Copilot** (VS Code, CLI) | `npx skills add inspectsoftware/master-plan -g -a github-copilot` | `/master-plan <prompt>` |
+| **Grok Build** (formerly Cursor) | `npx skills add inspectsoftware/master-plan -g -a cursor` (Agents Window) or `-a grok` (terminal) | `/master-plan <prompt>` |
+| **OpenCode** | `npx skills add inspectsoftware/master-plan -g -a opencode` | `@master-plan <prompt>` |
+| **Devin Desktop / Windsurf** | `npx skills add inspectsoftware/master-plan -g -a windsurf` | `/master-plan <prompt>` |
+| **Devin CLI** | `npx skills add inspectsoftware/master-plan -g -a devin` | `/master-plan <prompt>` |
+| **Kiro CLI** | `npx skills add inspectsoftware/master-plan -g -a kiro-cli` | `/master-plan <prompt>` |
+| **Kimi Code** | `npx skills add inspectsoftware/master-plan -g -a kimi-code-cli` | `/skill:master-plan <prompt>` |
+| **Factory Droid** | `npx skills add inspectsoftware/master-plan -g -a droid` | `/master-plan <prompt>` |
+| **Junie** | `npx skills add inspectsoftware/master-plan -g -a junie` | `/master-plan <prompt>` |
+| **Amp** | `npx skills add inspectsoftware/master-plan -g -a amp` | "make a master plan for …" (Amp triggers skills automatically) |
+| **Goose** | `npx skills add inspectsoftware/master-plan -g -a goose` | "use the master-plan skill to plan …" |
+| **Roo Code** | `npx skills add inspectsoftware/master-plan -g -a roo` | "make a master plan for …" |
+| **Cline** | Copy `skills/master-plan` into `~/.cline/skills/` (Cline doesn't read `.agents/skills`) | `/master-plan <prompt>` |
+| **Claude.ai / Claude desktop** | Upload [`master-plan.zip`](https://github.com/inspectsoftware/master-plan/releases/latest/download/master-plan.zip) under Customize > Skills | `/master-plan` or just ask |
+| **ChatGPT** | Upload [`master-plan.zip`](https://github.com/inspectsoftware/master-plan/releases/latest/download/master-plan.zip) under Plugins > Skills | `@master-plan <prompt>` |
+
+Claude Code is tested. Every other row follows the agent's official docs and is **not yet tested**; if a row is wrong for your agent, please [open an issue](https://github.com/inspectsoftware/master-plan/issues). [docs/agents.md](docs/agents.md) has the full table: skill folders, question tools, web access and quirks per agent.
+
+### As a plugin
+
+Plugin installs work too. They prefix the skill name (`/master-plan:master-plan` in Claude Code), so prefer the skill install above unless you manage everything as plugins. Install one or the other, not both.
+
+| Agent | Command |
+|---|---|
+| Claude Code | `/plugin marketplace add inspectsoftware/master-plan`, then `/plugin install master-plan@inspectsoftware` |
+| Codex | `codex plugin marketplace add inspectsoftware/master-plan`, then `codex plugin add master-plan@inspectsoftware` |
+| Copilot CLI | `copilot plugin install inspectsoftware/master-plan` |
+| Gemini CLI | `gemini extensions install https://github.com/inspectsoftware/master-plan` |
 
 ### Optional companions
 
@@ -76,41 +108,52 @@ The skill works on its own. Two other skills make it better when they're install
 
 | Skill | What it adds | Without it |
 |---|---|---|
-| [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) from mattpocock/skills | A structured interview that maps open decisions as a tree and asks them round by round | Claude runs a simplified version of the same rounds itself |
-| `firecrawl:read-docs` from the Firecrawl plugin | Fetches current library documentation reliably | Claude uses built-in web search and fetch |
+| [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) from mattpocock/skills | A tighter method for building question rounds as a design tree | The agent builds the rounds itself |
+| Firecrawl's `read-docs` | Fetches current library documentation reliably | The agent uses its built-in web search and fetch |
 
 ## Usage
 
-**Explicitly:**
+**Explicitly:** run the trigger from the table with your idea, feature or task, as vague or as detailed as you like. Or just ask for "a master plan for …".
 
-```
-/master-plan <your idea, feature or task, as vague or as detailed as you like>
-```
+**Suggested automatically:** when you ask your agent to build a new feature, app, project, idea, UI, page or screen, it offers master-plan in one line before writing code. Say yes to plan first, or ignore it to go straight to coding.
 
-Or just ask for "a master plan for …".
+**After confirmation:** the plan is saved as `MASTER-PLAN.md` in the project root. Execute it in the same session, or start a fresh one with "implement MASTER-PLAN.md phase 1". A fresh session reads the plan without the research clutter.
 
-**Suggested automatically:** when you ask Claude to build a new feature, app, project, idea, UI, page or screen, it offers master-plan in one line before writing code. Say yes to plan first, or ignore it to go straight to coding.
+**Agent tips:**
 
-**After approval:** the plan is saved as `MASTER-PLAN.md` in the project root. Execute it in the same session, or start a fresh one with "implement MASTER-PLAN.md phase 1". A fresh session reads the plan without the research clutter.
+- **Codex** shows question cards only in Plan mode; in Default mode the questions arrive as text. Codex 0.176+ also hides skill descriptions from the model, so invoke `$master-plan` by name rather than relying on auto-detection.
+- **Gemini CLI** asks your consent before activating the skill, and loads project-level skills only in trusted folders (`/trust`).
+- **Agents without web access** still produce a plan; every claim they couldn't check is listed under **Unverified** at the top.
 
 ## Docs
 
 - [How it works](docs/how-it-works.md): every step, why it is built that way, and the template section by section.
-- [Best practices](docs/best-practices.md): writing seeds, answering grill rounds, reviewing a plan, executing it, customizing the skill and troubleshooting.
+- [Best practices](docs/best-practices.md): writing seeds, answering question rounds, reviewing a plan, executing it, customizing the skill and troubleshooting.
+- [Agent support](docs/agents.md): skill folders, triggers, question tools and quirks for every supported agent.
 
 ## Repository layout
 
 ```
 master-plan/
-├── SKILL.md              # the skill itself: the only file Claude loads
+├── skills/master-plan/SKILL.md   # the skill: the only file agents load
+├── .claude-plugin/               # Claude Code plugin + marketplace (also read by Codex and Copilot)
+├── gemini-extension.json         # Gemini CLI extension manifest
+├── .github/workflows/scan.yml    # HOL plugin scanner on every push
+├── docs/
 ├── README.md
-├── LICENSE
-└── docs/
-    ├── how-it-works.md
-    └── best-practices.md
+└── LICENSE
 ```
 
-Claude Code reads only `SKILL.md`. The other files are for people.
+## Releasing
+
+After changing `skills/master-plan/SKILL.md`, rebuild the ZIP for Claude.ai and ChatGPT and attach it to a new release:
+
+```bash
+python -c "import shutil; shutil.make_archive('master-plan', 'zip', 'skills', 'master-plan')"
+gh release create vX.Y.Z master-plan.zip --title "vX.Y.Z" --notes "..."
+```
+
+Bump `version` in `gemini-extension.json` with each release.
 
 ## License
 
