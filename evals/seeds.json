@@ -1,0 +1,5 @@
+{
+  "S": { "fixture": "todo-cli", "prompt": "add a --json flag to the list command" },
+  "M": { "fixture": "todo-cli", "prompt": "persist todos in SQLite, migrating the existing JSON file" },
+  "L": { "fixture": null, "prompt": "a habit tracker with streaks that works offline" }
+}

@@ -14,7 +14,7 @@ The skill calls the user's prompt the **seed** and the output the **Master Plan*
 
 ## Why steps have completion criteria
 
-Each of the six steps ends with a "Done when …" line. That is deliberate.
+Each of the seven steps ends with a "Done when …" line. That is deliberate.
 
 Agents tend toward **premature completion**: once later steps are visible, attention slides toward finishing, and the current step gets closed on a vague feeling of "understanding reached". A checkable criterion pushes back. "Every statement about the existing project cites a `path:line`" is binary: either every statement has a citation or it doesn't. The agent can verify it, and so can you.
 
@@ -26,13 +26,13 @@ The criteria are also *demanding* on purpose. "Every technical claim carries a s
 
 Images get the most care, because they carry the most implicit requirements. A mockup is turned into concrete facts: layout and hierarchy, every component, visible text, colors (hex values where readable), typography, spacing, icons, and every state shown. Then the agent lists what the image *doesn't* show: hover, focus, loading, empty, error, other screen sizes. A mockup almost always shows the happy path on one screen size. Those gaps go straight into the Edge Cases section and the grill.
 
-A reference you only name ("like Linear's inbox") is researched in step 3. A file the agent can't open is reported to you instead of guessed at. If a reference conflicts with your prompt, another reference, or the codebase, the conflict becomes a question for you.
+A reference you only name ("like Linear's inbox") is researched in step 4. A file the agent can't open is reported to you instead of guessed at. If a reference conflicts with your prompt, another reference, or the codebase, the conflict becomes a question for you.
 
 **Why:** your attachments are the most direct statement of what you want, and they're easy to skim past. Without this step, a pasted mockup might get a glance; with it, every element becomes a cited requirement you can trace.
 
 **Done when:** every reference is cited by the facts it contributed, or noted as not relevant with a reason.
 
-## Step 2: Inspect the project
+## Step 2: Inspect and size
 
 **What happens:** if the working directory has code, the agent reads it before assuming anything. That covers manifests and lockfiles (the real stack and pinned versions), build, lint, CI and deploy config, entry points, the code the task touches and its tests, and the project's own docs: `README`, `CLAUDE.md`/`AGENTS.md`, ADRs, a glossary, and recent `git log`.
 
@@ -40,30 +40,30 @@ A reference you only name ("like Linear's inbox") is researched in step 3. A fil
 
 **Large codebases:** agents with subagents send read-only ones in parallel, one per area. That keeps the main context for planning instead of filling it with file dumps. Agents without subagents work through the areas one at a time.
 
+**Sizing:** the step ends by putting the task in a tier, which the plan's Objective records:
+
+| Tier | The task | Research budget |
+|---|---|---|
+| S | Up to 3 files, no new dependency, no data-model change | 1 batch, by the main agent |
+| M | A feature across modules, a data-model change, or one new dependency | 3 batches, by the main agent |
+| L | A new project or platform, or several new dependencies | up to 5 subagents at once, one per independent topic, 3 batches each |
+
+**Why tiers:** Anthropic found that agents [struggle to judge how much effort a task deserves](https://www.anthropic.com/engineering/multi-agent-research-system), so the prompt has to give them a scale. The tier limits how wide the agent fans out, never what counts as done: when claims are still open at the budget, the agent keeps going. Override it any time by saying "tier L".
+
+**Why batches:** every time the agent replies or calls a tool, the model reads the whole conversation again. Ten lookups sent together cost one such pass; ten sent one by one cost ten. So the budget counts batches, not lookups.
+
+**Why no subagents below L:** a subagent starts its own conversation and pays for its own passes. While testing this version, one subagent researching a single new dependency used more tokens than the main agent needed to read the project, do the same research and ask its questions. Subagents earn that back when several independent topics run side by side.
+
 **Greenfield:** an empty directory makes this step a one-line note, and the plan's Context section says "greenfield".
 
-## Step 3: Research
+## Step 3: Grill, round 1
 
-**What happens:** The agent lists every technology, library, API, protocol, platform and domain constraint in the task and its references, plus any reference you named but didn't attach, and researches each against two kinds of source:
+**What happens:** the agent separates **facts**, which it can find, from **decisions**, which only you can make. Some decisions need no research: scope, target users, platforms, scale, budget, hosting, deadline, existing accounts, quality bar, and conflicts between references. When they get asked depends on the tier:
 
-- **Primary sources:** official docs, release notes, changelogs, specs, source code. These say what the tool *claims* to do.
-- **Field knowledge:** GitHub issues, migration guides, postmortems, known bugs, measured limits. These say what happens when people actually use it: the memory leak in version 4.2, the rate limit the docs bury, the SSR edge case that only shows up in production.
+- **Tier L:** now, before research. Your answers rule options out; asking about hosting after researching four hosts pays for three answers nobody needs. Agents with background subagents start the research your answers can't change while you read the questions.
+- **Tiers S and M:** together with the rest in step 5. Here the research is a batch or two, so splitting the questions would cost more than it saves and interrupt you twice. The exception is an answer that could make the research pointless.
 
-The original prompt for this skill asked for "technical/real-experience knowledge". Field knowledge is the "real-experience" half, and it ends up in the plan's **Pitfalls** section with a source and a countermeasure for each entry.
-
-**Versions are checked, not remembered.** A model's training data always lags the ecosystem. The skill makes the agent look up current versions instead of writing down the ones it remembers.
-
-**Parallelism:** independent topics, like a database driver and a charting library, go to parallel subagents where the agent has them, so research time grows with the deepest topic rather than the sum of all of them.
-
-**No web access:** some agents can't search the web (Cline, for example, can only fetch a page it's given). The skill doesn't stall or fall back on memory silently. Each claim it couldn't check is marked `UNVERIFIED (no web access)` and listed in the plan's **Unverified** section, at the very top, so you know exactly what to check before building. When one web tool runs out of credits mid-run, the agent switches to another before marking anything.
-
-## Step 4: Grill the user
-
-**What happens:** the agent separates **facts**, which it can find, from **decisions**, which only you can make: scope, target users, platforms, scale, budget, hosting, deadlines, existing infrastructure, quality bar, conflicts between references, and edge-case behavior that is a product choice. Then it asks you the decisions, in rounds.
-
-**Every run asks at least one round.** Even when the prompt and the research seem to settle everything, the agent confirms the riskiest assumptions and the biggest stack choices with you. An agent that decides everything alone is exactly the failure this skill exists to prevent; one round of confirmation is cheap insurance.
-
-**Rounds:** each round asks every decision whose prerequisites are already settled; the answers unblock the next round. Asking one question at a time is slow, and asking everything at once forces you to answer questions whose shape depends on earlier answers. If the [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill is installed, the agent uses its design-tree method to build the rounds.
+**Every run asks at least one round**, here or in step 5. Even when the prompt and the research seem to settle everything, the agent confirms the riskiest assumptions and the biggest stack choices with you. An agent that decides everything alone is exactly the failure this skill exists to prevent; one round of confirmation is cheap insurance.
 
 ### Question cards
 
@@ -83,20 +83,57 @@ Questions go through the agent's built-in question tool: the clickable card Clau
 
 **Only the main agent asks.** Claude Code, Codex, VS Code, Factory and Devin don't give subagents a question tool, so subagents only research.
 
+**Done when:** each of these decisions is answered, recorded as an assumption, or carried to step 5.
+
+## Step 4: Research
+
+**What happens:** the agent lists the claims the plan will rest on and settles each one. What your project already answers, such as an installed version, comes from the project. The rest comes from two kinds of source:
+
+- **Primary sources:** official docs, release notes, changelogs, specs, source code. These say what the tool *claims* to do.
+- **Field knowledge:** GitHub issues, migration guides, postmortems, known bugs, measured limits. These say what happens when people actually use it: the memory leak in version 4.2, the rate limit the docs bury, the SSR edge case that only shows up in production. Every new or upgraded dependency gets at least one search of this kind, at every tier.
+
+Field knowledge ends up in the plan's **Pitfalls** section with a source and a countermeasure for each entry.
+
+**Claims, not topics.** "Research the database" has no end; "does this driver support savepoints in the version we'd pin?" does. Working from claims is what lets the agent stop without leaving gaps. All the claims go into the first batch; later batches only cover what it left open. For the same reason the agent accepts a search snippet that answers the claim and opens a page only when the snippet doesn't.
+
+**Versions are checked, not remembered.** A model's training data always lags the ecosystem. The skill makes the agent look up current versions instead of writing down the ones it remembers.
+
+**Some claims need running code.** When no source settles a claim, the agent tests it, with all such claims in one script. Limiting this further made runs faster, but both medium test plans then shipped a concurrency bug ([results](../evals/results.md)).
+
+**Subagents** (tier L) get a fixed brief: the exact claims to settle, and a reply of one `claim | source URL | gotcha` line each, at most 300 words. The sources survive the hand-off, and page dumps stay out of the main context. They run on a faster model where the agent allows it, because looking things up needs less judgment than deciding what they mean; the grill, the Stack Verdict and the writing stay on the main model.
+
+**No web access:** some agents can't search the web (Cline, for example, can only fetch a page it's given). The skill doesn't stall or fall back on memory silently. Each claim it couldn't check is marked `UNVERIFIED (no web access)` and listed in the plan's **Unverified** section, at the very top, so you know exactly what to check before building. When one web tool runs out of credits mid-run, the agent switches to another before marking anything.
+
+**Done when:** every claim carries a source, a `path:line` or an UNVERIFIED mark.
+
+## Step 5: Grill, remaining rounds
+
+**What happens:** the agent asks what step 3 carried over and what the research opened up: stack choices, trade-offs, and edge-case behavior that is a product choice.
+
+**Rounds:** each round asks every decision whose prerequisites are already settled; the answers unblock the next round. Asking one question at a time is slow, and asking everything at once forces you to answer questions whose shape depends on earlier answers. If the [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill is installed, the agent uses its design-tree method to build the rounds.
+
 **Done when:** no decision is silently assumed. Each one is answered by you, or listed in the plan's **Assumptions** section with the agent's recommended default, so you can see and overturn it during review.
 
-## Step 5: Write the Master Plan
+## Step 6: Write the draft
+
+The agent writes the plan once, straight to its own file, `master-plans/YYYY-MM-DD-<slug>.md`. The first line reads "DRAFT: not confirmed. Do not implement."
+
+**Why a file first:** printing the plan in chat and then saving it produces the same thousands of words twice, and reprinting it after every change produces them again. Written text is the slowest and most expensive part of a run.
+
+**Why that is safe:** a saved file looks authoritative, so the mark sits on line 1, and step 2 tells later runs that a DRAFT decided nothing.
+
+**Why one file per plan:** a single fixed `MASTER-PLAN.md` collides with the next plan: the agent has to stop and ask whether to overwrite, move or rename the old one. A dated file per plan never collides (a same-day duplicate gets `-2`), earlier plans stay intact as a decision log, and step 2 reads the ones that touch the new task so plans build on each other instead of contradicting each other.
 
 The template is fixed, so every Master Plan reads the same way and you know where to look:
 
 | Section | What it holds | Why it's there |
 |---|---|---|
 | Unverified | Claims the agent couldn't check without web access, and what would verify them | Puts the weak spots first, where you can't miss them |
-| Objective | What, for whom, and the observable outcome that means done | A plan with no finish line drifts |
+| Objective | What, for whom, the observable outcome that means done, and the tier | A plan with no finish line drifts |
 | References | R1, R2, …: what each contributed and where it's used | Makes your attachments traceable into requirements |
 | Context | Current state with `path:line`, constraints, conventions | Ties the plan to the real codebase |
-| Requirements | Numbered, testable functional requirements; non-functional ones with numbers | "Fast" can't be tested; "p95 < 200 ms" can. Stack choices point back to these numbers |
-| Edge Cases | Per requirement: each case, expected behavior, the test that proves it | Happy-path-only plans produce happy-path-only code |
+| Requirements | Testable functional requirements (F1, F2, …); non-functional ones (N1, …) with numbers | "Fast" can't be tested; "p95 < 200 ms" can. Stack choices point back to these numbers |
+| Edge Cases | One table: each case (E1, …), the requirements it applies to, expected behavior, the test that proves it | Happy-path-only plans produce happy-path-only code |
 | Tech Stack | Layer, choice, pinned version, the requirement it serves | Every choice traces to a requirement |
 | Architecture | Components, data model, data flow, contracts, state, error handling, a diagram when the shape is non-trivial | The part implementers get wrong when it's left implicit |
 | Implementation Phases | Ordered steps, files touched, a completion criterion per phase | Each phase can be run and verified on its own, even in a fresh session |
@@ -105,9 +142,9 @@ The template is fixed, so every Master Plan reads the same way and you know wher
 | Risks | Likelihood, impact, mitigation | Lets you weigh the plan before committing to it |
 | Out of Scope | What the plan deliberately excludes | Prevents scope creep during implementation |
 | Assumptions | Every unconfirmed decision with its default | The grill's leftovers, made visible |
-| Sources | Every link cited | Makes the grounding auditable |
+| Sources | Every link once (S1, S2, …), cited by number | Makes the grounding auditable |
 
-Sections are dropped only when they genuinely don't apply. A bug fix has no Tech Stack section, for example.
+Sections are dropped only when they genuinely don't apply. A bug fix has no Tech Stack section, for example. The IDs let one section point at another instead of repeating it.
 
 ### The edge case sweep
 
@@ -119,9 +156,9 @@ Edge cases are where plans usually go thin. A requirement like "users can upload
 - **Failure:** network down, server error, third-party outage, partial failure, offline, quota or rate limit reached.
 - **Access:** signed out, expired session, insufficient permissions, another user's data.
 - **Presentation:** every viewport and orientation, long or translated text, RTL, keyboard and screen reader, reduced motion, dark mode.
-- **Data lifecycle:** existing data under a new schema, deletion, very large datasets, import and export.
+- **Data lifecycle:** damaged or hand-edited data, existing data under a new schema, deletion, very large datasets, import and export.
 
-Each case that applies gets an expected behavior and a test, and the Verification section has to cover them. A requirement with no edge cases has to say "none" and why, so a skipped requirement stands out. When the right behavior is a product choice rather than a fact, it's asked in the grill or recorded under Assumptions.
+A case that would break a requirement has to change the design. The agent can't wave it through as an assumption; only you can accept it. Each case that applies gets an expected behavior and a test, and the Verification section has to cover them. A requirement with no edge cases has to say "none" and why, so a skipped requirement stands out. When the right behavior is a product choice rather than a fact, it's asked in the grill or recorded under Assumptions.
 
 The list is fixed on purpose. Asking an agent to "consider edge cases" gets you the two or three it thinks of first. A checklist gets coverage.
 
@@ -129,10 +166,10 @@ The list is fixed on purpose. Asking an agent to "consider edge cases" gets you 
 
 The original request asked that the stack choice be explained "with merciless accuracy, so the tech stack is the absolute perfect fit". The Stack Verdict is how the skill delivers that without false certainty. No stack is perfect in the abstract, but each choice can be shown to be the best fit for *these* requirements, and that claim can be checked.
 
-Each choice passes four tests:
+Each choice that is new, changed, or a close call passes four tests. A tool the project simply keeps gets one line, because there is no decision to defend:
 
 1. **Fit:** the specific requirements it meets and how (a feature, a benchmark, an ecosystem fact), with sources.
-2. **Rivals:** the serious alternatives, each with a concrete disqualifier. "More popular" and "modern" are explicitly not disqualifiers; "no SSR streaming, which requirement 4 needs" is.
+2. **Rivals:** the serious alternatives, each with a concrete disqualifier. "More popular" and "modern" are explicitly not disqualifiers; "no SSR streaming, which F4 needs" is.
 3. **Cost:** the chosen tool's real weaknesses for this project and why they're acceptable. A verdict that lists no costs is hiding them.
 4. **Existing stack:** if the project already uses a tool for this layer, keeping it is the baseline. Switching must name the requirement the current tool fails *and* the migration cost.
 
@@ -140,24 +177,22 @@ The closing rule does most of the work: **a justification that would hold for an
 
 Close calls are stated as close calls, with the trade-off and the deciding factor spelled out. Forcing fake certainty would undermine the rest of the verdict.
 
-## Step 6: Present for confirmation
+## Step 7: Confirm
 
-The agent presents the full plan in chat, not a summary, then asks one question card: **Confirm (Recommended)** or **Request changes**. On a change request, it revises, presents the whole plan again, and asks again. Only an explicit confirmation counts; then it saves the plan to `master-plans/YYYY-MM-DD-<slug>.md`. In a headless run with no way to ask, it presents the plan and stops without saving.
+The agent replies with a summary: where the file is, the objective, the tier, each stack choice with its deciding factor, the phases, and the **Unverified** and **Assumptions** sections in full, because those are the parts that need your eyes most. Then it asks one question card: **Confirm (Recommended)** or **Request changes**. On a change request, it edits the affected sections, tells you what changed, and asks again. Ask for the full plan in chat whenever you want it.
 
-**Why save only after approval:** a saved file looks authoritative. Writing it before you agree would put an unreviewed plan where later sessions might treat it as decided.
+Only an explicit confirmation counts; then the DRAFT line comes off. In a headless run with no way to ask, the draft stays a draft. In a chat app that can't write files, the agent presents the full plan in its reply.
 
 **Why a file at all:** implementation often runs better in a fresh session that reads only the plan, without the research transcript. The file is that hand-off.
-
-**Why one file per plan:** a single fixed `MASTER-PLAN.md` collides with the next plan: the agent has to stop and ask whether to overwrite, move or rename the old one. A dated file per plan never collides (a same-day duplicate gets `-2`), earlier plans stay intact as a decision log, and step 2 reads the ones that touch the new task so plans build on each other instead of contradicting each other.
 
 ## How the agent finds the skill
 
 The skill's `description` frontmatter is what decides when the skill fires. Most agents keep it in context in every session:
 
 ```
-Use when the user invokes master-plan by name or asks for a master plan.
-Offer it, in one line before writing code, when the user asks to build a new
-feature, app, project, idea, UI, page, or screen.
+Use when the user invokes master-plan or asks for a master plan.
+Offer it in one line before building a new feature, app, project, idea, UI,
+page, or screen.
 ```
 
 That gives three triggers:
@@ -176,5 +211,5 @@ The skill is written against the [Agent Skills spec](https://agentskills.io/spec
 
 - **Spec-only frontmatter.** `name`, `description`, `license` and `compatibility`. Claude.ai and the spec's validator reject any other field, and other agents ignore what they don't know.
 - **Tools named by what they do.** "Your question tool", "your web search and fetch tools", "subagents if your agent has them", with real tool names only as examples.
-- **A fallback for every capability.** No question tool: numbered questions. No web: the Unverified section. No subagents: one area at a time. Headless: present and stop.
+- **A fallback for every capability.** No question tool: numbered questions. No web: the Unverified section. No subagents: one topic at a time. No file writing: the full plan in chat. Headless: leave the draft and stop.
 - **One folder per skill.** `skills/master-plan/SKILL.md`, so the folder name always matches `name`, which the spec and strict validators require.

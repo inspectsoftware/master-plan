@@ -69,7 +69,7 @@ Every run asks at least one round, even when your prompt is detailed; then the r
 
 ## Reviewing a Master Plan
 
-The plan is grounded by design, which makes it checkable. Review it like a design doc, not like a chat reply:
+The chat shows a summary; the plan itself is the file it names, marked DRAFT until you confirm. Open that file, or ask for the full plan in chat. The plan is grounded by design, which makes it checkable. Review it like a design doc, not like a chat reply:
 
 - [ ] **Unverified:** if this section exists, the agent had no web access for those claims. Check each one, or rerun in an agent with web search.
 - [ ] **Objective:** is the done-condition something you could actually observe?
@@ -85,7 +85,7 @@ The plan is grounded by design, which makes it checkable. Review it like a desig
 - [ ] **Assumptions:** read every one. This is where silent decisions would hide.
 - [ ] **Out of Scope:** is anything you need missing from the plan and listed here?
 
-Pick **Request changes** on the confirmation card (or just type) and say what to change in plain language: "drop phase 4", "use SQLite instead and redo the verdict", "add i18n". The agent revises, shows the full plan again, and asks again.
+Pick **Request changes** on the confirmation card (or just type) and say what to change in plain language: "drop phase 4", "use SQLite instead and redo the verdict", "add i18n". The agent edits those sections of the file, tells you what changed, and asks again. You can also edit the file yourself before confirming; your edits are kept.
 
 ### Spotting a weak Stack Verdict
 
@@ -117,16 +117,19 @@ Strong (names this project):
 
 - Add or remove template sections. A team might add "Accessibility", "Cost estimate" or "Rollout".
 - Change where the plan is saved, for example `docs/plans/<name>.md`.
-- Add house sources to step 3: an internal wiki, a company ADR repo.
+- Adjust the research budgets in the tier table.
+- Add house sources to step 4: an internal wiki, a company ADR repo.
 - Tighten the trigger list in the `description` if the offer fires too often for you.
 
 **Change carefully (load-bearing):**
 
 - The "Done when" lines. They prevent premature completion; weakening them makes plans shallower.
-- The facts-versus-decisions split in step 4. Merging them makes the agent ask you things it should look up.
+- The facts-versus-decisions split in step 3. Merging them makes the agent ask you things it should look up.
 - The rule that a justification fitting any project has failed. That one rule stops most generic stack advice.
 - The edge case sweep's fixed list. Replacing it with "consider edge cases" brings back happy-path plans; add classes freely, but keep the list.
-- Saving only after approval.
+- The DRAFT line, removed only after approval. It is what stops a later session from building an unreviewed plan.
+- The tier table's rule that it bounds breadth, not rigor. Letting a tier relax the "Done when" lines makes small plans unreliable.
+- The batching rule, and no subagents below tier L. In testing, one lone research subagent used more tokens than the main agent needed for the same research.
 - The question format. Its limits (2–3 options, 12-character headers, "(Recommended)" first, no "Other") are the common ground of every agent's question tool; loosening them breaks cards on the strictest agents.
 - Spec-only frontmatter. Adding fields like `argument-hint` or `disable-model-invocation` makes Claude.ai and the spec validator reject the skill.
 
@@ -144,4 +147,6 @@ Keep the `description` short: most agents keep it in context in every session.
 | Grill questions are about facts | The agent skipped the lookup | Answer "look it up". Facts are its job |
 | Stack Verdict reads like marketing copy | The fails-for-any-project rule wasn't applied | Quote the rule back: "this justification would fit any project; redo it against my requirements" |
 | An attached image isn't reflected in the plan | Step 1 skimmed or skipped it | Point at it: "R2 isn't cited anywhere, redo step 1 for it" |
-| Plan is huge for a small task | The task didn't need a Master Plan | Skip the skill for small tasks; see "When to use it" |
+| Plan is huge for a small task | The task was sized too high, or didn't need a Master Plan | Say "tier S" in your prompt, or skip the skill; see "When to use it" |
+| Research feels thin for a risky task | The task was sized too low | Say "tier L" in your prompt or in round 1 |
+| A plan file says DRAFT | It was never confirmed (an abandoned or headless run) | Review and confirm it, or delete it; later plans don't treat it as decided |

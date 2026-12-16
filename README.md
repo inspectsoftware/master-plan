@@ -6,7 +6,7 @@ An [agent skill](https://agentskills.io) for AI coding agents (Claude Code, Code
 /master-plan a habit tracker with streaks that works offline
 ```
 
-The agent doesn't start coding. It first reads every mockup, screenshot, doc and link you attach, reads your project, researches every technology the task touches against official docs and real-world issue reports, grills you on the decisions only you can make, and then hands you a plan. In that plan, every claim has a source, every requirement has its edge cases, every phase has a done-condition, and every tech stack choice has to justify itself against the alternatives.
+The agent doesn't start coding. It first reads every mockup, screenshot, doc and link you attach, reads your project, researches every technology the task touches against official docs and real-world issue reports, grills you on the decisions only you can make, and then hands you a plan. In that plan, every claim has a source, every requirement has its edge cases, every phase has a done-condition, and every new tech stack choice has to justify itself against the alternatives.
 
 Questions arrive as clickable cards in agents that have a question tool (Claude Code's `AskUserQuestion`, Codex's `request_user_input`, Gemini's `ask_user`, and so on), and as numbered questions with a recommended answer everywhere else.
 
@@ -24,16 +24,26 @@ master-plan front-loads all of that into one step you can read, challenge and ap
 
 ## How it works
 
-The skill runs six steps in order. Each step ends on an explicit completion criterion, so the agent can't hand-wave its way to the next one.
+The skill runs seven steps in order. Each step ends on an explicit completion criterion, so the agent can't hand-wave its way to the next one.
 
 | Step | What the agent does | Done when |
 |---|---|---|
 | 1. References | Reads every image, file and link you supplied; turns mockups into concrete layout, component, copy, color and state facts, and lists the states they leave out | Every reference is cited by what it contributed, or noted as not relevant |
-| 2. Inspect | Reads manifests, lockfiles, config, entry points, tests, `README`, agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, ...), ADRs and `git log` | Every statement about your project cites a `path:line` or command output |
-| 3. Research | Checks official docs, changelogs and specs, plus field knowledge from GitHub issues, migration guides and postmortems; checks current versions | Every technical claim has a source (or is flagged UNVERIFIED when the agent has no web access), and task-specific gotchas are collected |
-| 4. Grill | Always asks at least one round of questions, through the agent's question cards, each with a recommended answer | No decision is silently assumed |
-| 5. Write | Fills a fixed Master Plan template, including an **Edge case sweep** per requirement and a **Stack Verdict** per tech choice | Every section is grounded, every requirement has its edge cases, every phase has a completion criterion |
-| 6. Confirm | Presents the full plan, asks "Confirm / Request changes" as a question card, and revises until you confirm; then saves it to its own file in `master-plans/` | You confirm |
+| 2. Inspect and size | Reads manifests, lockfiles, config, entry points, tests, `README`, agent instruction files, ADRs, earlier plans and `git log`, then sizes the task S, M or L | Every statement about your project cites a `path:line` or command output, and the tier is set |
+| 3. Grill, round 1 | For large tasks, asks the decisions that need no research (scope, platform, hosting, budget, ...) before researching; for smaller ones, saves them for step 5 | Every such decision is answered, recorded as an assumption, or carried over |
+| 4. Research | Settles every claim the plan rests on against official docs, changelogs and specs, plus known issues for each new dependency; checks current versions | Every technical claim has a source (or is flagged UNVERIFIED when the agent has no web access), and task-specific gotchas are collected |
+| 5. Grill, remaining rounds | Asks everything still open, through the agent's question cards, each with a recommended answer: stack choices, trade-offs, edge-case behavior | No decision is silently assumed |
+| 6. Write | Fills a fixed Master Plan template, including an **Edge case sweep** per requirement and a **Stack Verdict** per new tech choice, in a file marked DRAFT | Every section is grounded, every requirement has its edge cases, every phase has a completion criterion |
+| 7. Confirm | Summarizes the draft in chat, asks "Confirm / Request changes" as a question card, edits the file until you confirm, then removes the DRAFT mark | You confirm |
+
+### Fast without cutting corners
+
+A run spends its time on research and writing, so that is where the skill saves:
+
+- **Sized to the task.** A small task gets one batch of lookups; a new project gets up to five research subagents at once. The tier limits how wide the agent fans out, never what counts as done.
+- **Batched.** Lookups go out together, because every extra round trip makes the model read the whole conversation again.
+- **Few interruptions.** Small and medium tasks usually ask everything in one round. Large ones ask the big decisions first, so the agent doesn't research options you would have ruled out.
+- **Written once.** The plan goes straight to its file. Changes are edits, not a reprint of the whole plan.
 
 The full design rationale is in **[docs/how-it-works.md](docs/how-it-works.md)**.
 
@@ -43,7 +53,7 @@ Every requirement is swept against a fixed set of edge-case classes: bad and bou
 
 ### The Stack Verdict
 
-When a plan includes a tech stack, every choice must pass four checks:
+Every stack choice that is new, changed, or a close call must pass four checks (a tool your project keeps gets one line):
 
 1. **Fit:** which requirements it meets, and how, with sources.
 2. **Rivals:** the real alternatives, each with a concrete disqualifier *for this project*. "More popular" doesn't count.
@@ -117,7 +127,9 @@ The skill works on its own. Two other skills make it better when they're install
 
 **Suggested automatically:** when you ask your agent to build a new feature, app, project, idea, UI, page or screen, it offers master-plan in one line before writing code. Say yes to plan first, or ignore it to go straight to coding.
 
-**After confirmation:** the plan is saved to its own file, `master-plans/YYYY-MM-DD-<slug>.md` (for example `master-plans/2026-12-15-qa-channel.md`), so plans never overwrite each other and the agent never has to ask where to put one. Execute it in the same session, or start a fresh one with "implement master-plans/2026-12-15-qa-channel.md phase 1". A fresh session reads the plan without the research clutter.
+**Reviewing:** the agent writes the plan to a file marked DRAFT and summarizes it in chat, with every assumption and unverified claim spelled out. Open the file to read the rest, or ask for the full plan in chat.
+
+**After confirmation:** the DRAFT mark comes off. Each plan has its own file, `master-plans/YYYY-MM-DD-<slug>.md` (for example `master-plans/2026-12-15-qa-channel.md`), so plans never overwrite each other and the agent never has to ask where to put one. Execute it in the same session, or start a fresh one with "implement master-plans/2026-12-15-qa-channel.md phase 1". A fresh session reads the plan without the research clutter.
 
 **Agent tips:**
 
@@ -140,8 +152,20 @@ master-plan/
 ├── gemini-extension.json         # Gemini CLI extension manifest
 ├── .github/workflows/scan.yml    # HOL plugin scanner on every push
 ├── docs/
+├── evals/                        # compares two versions of the skill: tokens, cost, time, plan quality
 ├── README.md
 └── LICENSE
+```
+
+## Evaluating a change
+
+`evals/run.py` plans three fixed seeds with any git ref of the skill, then scores each plan against the review checklist in [best practices](docs/best-practices.md#reviewing-a-master-plan) without telling the judge which version wrote it. It needs Python 3 and a logged-in `claude` CLI, and spends real usage (each call is capped at $3).
+
+```bash
+python evals/run.py run main S --label old       # repeat for M and L
+python evals/run.py run worktree S --label new   # your uncommitted changes
+python evals/run.py judge
+python evals/run.py compare old new
 ```
 
 ## Releasing
