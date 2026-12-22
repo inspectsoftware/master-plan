@@ -1,6 +1,6 @@
 # Results
 
-## Headless eval, 2026-12-21, unreleased changes against v1.2.0
+## Headless eval, 2026-12-21, v1.3.0 drafts against v1.2.0
 
 Two runs per version and seed with `run.py` on Opus, judged on the 13 checks in `docs/best-practices.md`. Tier L was not run: the account's usage limit was reached first.
 
