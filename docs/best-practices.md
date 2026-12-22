@@ -103,8 +103,9 @@ Strong (names this project):
 
 ## Executing the plan
 
+- **Start from the card.** "Confirm and start" builds right away, which suits small and medium plans.
 - **Go phase by phase.** Each phase has a completion criterion. Hold the agent to it before starting the next one.
-- **Use a fresh session for big plans.** After approval, the plan is in `master-plans/YYYY-MM-DD-<slug>.md`. A new session that starts from "implement master-plans/2026-12-15-qa-channel.md phase 2" gets the plan without the research transcript taking up context.
+- **Use a fresh session for big plans.** Pick "Confirm only"; the plan is in `master-plans/YYYY-MM-DD-<slug>.md`. A new session that starts from "implement master-plans/2026-12-15-qa-channel.md phase 2" gets the plan without the research transcript taking up context.
 - **Update the plan when reality disagrees.** If implementation shows a wrong assumption, have the agent edit the plan file before moving on, so the file stays true for later phases and later sessions.
 - **Commit the plan with the code.** It records why the stack and architecture look the way they do.
 - **Keep every plan.** Each one gets its own dated file, and new plans read the earlier ones in `master-plans/` that touch the same area, so the folder becomes a decision log. A root `MASTER-PLAN.md` from older versions of the skill is left alone; move it into `master-plans/` yourself if you want it with the rest.

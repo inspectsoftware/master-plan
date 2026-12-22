@@ -38,7 +38,7 @@ A reference you only name ("like Linear's inbox") is researched in step 4. A fil
 
 **Why:** an agent that proposes a new state library next to the one already installed, or writes Jest tests in a Vitest project, has skipped this step. The lockfile is the truth about versions. `package.json` ranges are not. Recent commits show where the project is heading, which README files rarely do.
 
-**Large codebases:** agents with subagents send read-only ones in parallel, one per area. That keeps the main context for planning instead of filling it with file dumps. Agents without subagents work through the areas one at a time.
+**Large codebases:** when the relevant code will not fit in two batches, agents with subagents send read-only ones in parallel, one per area. Below that size, reading directly is cheaper. The agent reads far enough to name every file the plan will touch, so your answers don't send it back to look things up.
 
 **Sizing:** the step ends by putting the task in a tier, which the plan's Objective records:
 
@@ -46,7 +46,7 @@ A reference you only name ("like Linear's inbox") is researched in step 4. A fil
 |---|---|---|
 | S | Up to 3 files, no new dependency, no data-model change | 1 batch, by the main agent |
 | M | A feature across modules, a data-model change, or one new dependency | 3 batches, by the main agent |
-| L | A new project or platform, or several new dependencies | up to 5 subagents at once, one per independent topic, 3 batches each |
+| L | A new project or platform, or several new dependencies | up to 3 subagents at once, each taking a group of related topics, 3 batches each |
 
 **Why tiers:** Anthropic found that agents [struggle to judge how much effort a task deserves](https://www.anthropic.com/engineering/multi-agent-research-system), so the prompt has to give them a scale. The tier limits how wide the agent fans out, never what counts as done: when claims are still open at the budget, the agent keeps going. Override it any time by saying "tier L".
 
@@ -110,7 +110,7 @@ Field knowledge ends up in the plan's **Pitfalls** section with a source and a c
 
 **What happens:** the agent asks what step 3 carried over and what the research opened up: stack choices, trade-offs, and edge-case behavior that is a product choice.
 
-**Rounds:** each round asks every decision whose prerequisites are already settled; the answers unblock the next round. Asking one question at a time is slow, and asking everything at once forces you to answer questions whose shape depends on earlier answers. If the [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill is installed, the agent uses its design-tree method to build the rounds.
+**Rounds:** each round asks every decision whose prerequisites are already settled; the answers unblock the next round. Asking one question at a time is slow, and asking everything at once forces you to answer questions whose shape depends on earlier answers.
 
 **Done when:** no decision is silently assumed. Each one is answered by you, or listed in the plan's **Assumptions** section with the agent's recommended default, so you can see and overturn it during review.
 
@@ -138,13 +138,13 @@ The template is fixed, so every Master Plan reads the same way and you know wher
 | Architecture | Components, data model, data flow, contracts, state, error handling, a diagram when the shape is non-trivial | The part implementers get wrong when it's left implicit |
 | Implementation Phases | Ordered steps, files touched, a completion criterion per phase | Each phase can be run and verified on its own, even in a fresh session |
 | Pitfalls | Sourced field-knowledge gotchas with countermeasures | Carries the "real-experience" research into execution |
-| Verification | Tests by level, commands, manual checks, acceptance criteria | Says how "done" is proven, not just declared |
+| Verification | Commands, manual checks, and proof for each requirement no edge case test covers | Says how "done" is proven, not just declared |
 | Risks | Likelihood, impact, mitigation | Lets you weigh the plan before committing to it |
 | Out of Scope | What the plan deliberately excludes | Prevents scope creep during implementation |
 | Assumptions | Every unconfirmed decision with its default | The grill's leftovers, made visible |
 | Sources | Every link once (S1, S2, …), cited by number | Makes the grounding auditable |
 
-Sections are dropped only when they genuinely don't apply. A bug fix has no Tech Stack section, for example. The IDs let one section point at another instead of repeating it.
+Sections are dropped when they don't apply. A tier S plan keeps only Objective, Context, Requirements, Edge Cases, Implementation Phases, Verification and Assumptions, plus any other section that holds something the implementer would otherwise miss. Each fact lives in one section; the IDs let the others point at it instead of repeating it.
 
 ### The edge case sweep
 
@@ -152,13 +152,14 @@ Edge cases are where plans usually go thin. A requirement like "users can upload
 
 - **Input:** empty, missing, invalid, duplicate, malicious, boundary values, very long text.
 - **First run and empty state:** no data, no account, nothing configured.
+- **Existing users:** every documented setting, env var and path at a non-default value, and every input accepted today.
 - **Time and order:** slow network, loading, timeouts, retries, double submit, out-of-order events, concurrent edits, timezones and DST.
 - **Failure:** network down, server error, third-party outage, partial failure, offline, quota or rate limit reached.
 - **Access:** signed out, expired session, insufficient permissions, another user's data.
 - **Presentation:** every viewport and orientation, long or translated text, RTL, keyboard and screen reader, reduced motion, dark mode.
-- **Data lifecycle:** damaged or hand-edited data, existing data under a new schema, deletion, very large datasets, import and export.
+- **Data lifecycle:** damaged or hand-edited data, existing data under a new schema, leftovers and backups from an earlier run, deletion, very large datasets, import and export.
 
-A case that would break a requirement has to change the design. The agent can't wave it through as an assumption; only you can accept it. Each case that applies gets an expected behavior and a test, and the Verification section has to cover them. A requirement with no edge cases has to say "none" and why, so a skipped requirement stands out. When the right behavior is a product choice rather than a fact, it's asked in the grill or recorded under Assumptions.
+A case that would break a requirement has to change the design. The agent can't wave it through as an assumption; only you can accept it. Each case that applies gets an expected behavior and a test. The agent then walks the design through every row in the order the code will run, because a table can promise a behavior the design doesn't deliver. A requirement with no edge cases has to say "none" and why, so a skipped requirement stands out. When the right behavior is a product choice rather than a fact, it's asked in the grill or recorded under Assumptions.
 
 The list is fixed on purpose. Asking an agent to "consider edge cases" gets you the two or three it thinks of first. A checklist gets coverage.
 
@@ -179,9 +180,15 @@ Close calls are stated as close calls, with the trade-off and the deciding facto
 
 ## Step 7: Confirm
 
-The agent replies with a summary: where the file is, the objective, the tier, each stack choice with its deciding factor, the phases, and the **Unverified** and **Assumptions** sections in full, because those are the parts that need your eyes most. Then it asks one question card: **Confirm (Recommended)** or **Request changes**. On a change request, it edits the affected sections, tells you what changed, and asks again. Ask for the full plan in chat whenever you want it.
+The agent replies with a summary: where the file is, the objective, the tier, each stack choice with its deciding factor, the phases, and the **Unverified** and **Assumptions** sections in full, because those are the parts that need your eyes most. Then it asks one question card:
 
-Only an explicit confirmation counts; then the DRAFT line comes off. In a headless run with no way to ask, the draft stays a draft. In a chat app that can't write files, the agent presents the full plan in its reply.
+- **Confirm and start** builds it right away, in this conversation. Recommended for tiers S and M.
+- **Confirm only** keeps the plan for later. Recommended for tier L, with the line that starts a fresh session.
+- **Request changes** goes back to the draft.
+
+On a change request, it edits the affected sections, tells you what changed, and asks again. Ask for the full plan in chat whenever you want it.
+
+Only an explicit confirmation counts; then the DRAFT line comes off. Building starts only if you said to build. In a headless run with no way to ask, the draft stays a draft. In a chat app that can't write files, the agent presents the full plan in its reply.
 
 **Why a file at all:** implementation often runs better in a fresh session that reads only the plan, without the research transcript. The file is that hand-off.
 

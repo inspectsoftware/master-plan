@@ -1,5 +1,18 @@
 # Results
 
+## Headless eval, 2026-12-21, unreleased changes against v1.2.0
+
+Two runs per version and seed with `run.py` on Opus, judged on the 13 checks in `docs/best-practices.md`. Tier L was not run: the account's usage limit was reached first.
+
+| Seed | Total tokens | Cost | Seconds | Scores |
+|---|---|---|---|---|
+| S | 448k → 449k (0%) | $0.57 → $0.53 (-7%) | 57 → 44 (-23%) | 10, 11 → 12, 11 |
+| M | 1,278k → 1,050k (-18%) | $1.23 → $1.18 (-4%) | 169 → 173 (+2%) | 11, 10 → 11, 10 |
+
+- The M ranges overlap (old 1,187k to 1,368k, new 900k to 1,199k), so read that row as a hint, not a proof.
+- One S run used an earlier wording. An M run on that wording used 997k tokens but scored 9 and left out the walk through the edge case rows, so the walk was added; that run is not in the table.
+- A second judge looked for design bugs in the M plans. In both versions it found that someone with `TODO_FILE` set to a shared path loses sight of their list after the migration. The **Existing users** class was added to the sweep for this. It and a final trim have not been run.
+
 ## Smoke tests, 2026-12-16
 
 Not the full eval: `run.py` needs a headless login that had expired, so these runs used subagents in a desktop session. S and M seeds only, measured from the prompt to the confirmed and saved plan. "Old" is `a90c2f0`.

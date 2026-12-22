@@ -9,9 +9,9 @@ The user's prompt is the **seed**. Grow it into the **Master Plan**: the prompt 
 
 - **Grounded**: every claim comes from the user's references, the inspected project, a cited primary source, or a decision the user made.
 - **Complete, then compact**: everything the implementer needs, each thing stated once. Tables and IDs over prose.
-- **Gated**: implementation starts only after the user confirms.
+- **Gated**: implementation starts only when the user says so.
 
-Work the steps in order, in **batches**: every reply re-reads the whole conversation, so the reply count sets the cost and the wait. Send every tool call you can already foresee together.
+Work the steps in order, in **batches**: every reply re-reads the whole conversation, so the reply count sets the cost and the wait. Send every tool call you can foresee together.
 
 Where your agent lacks a tool (subagents, web, image reading, questions, file writing), take the step's fallback.
 
@@ -28,14 +28,14 @@ Done when every reference is cited by the facts it contributed or noted as not r
 
 ## 2. Inspect and size
 
-If the working directory holds a project, read what bears on the seed, in one batch to list and one to read:
+If the working directory holds a project, read what bears on the seed, in one batch to list and one to read. Go far enough to name every file the plan will touch, including where new UI, strings, and tests go:
 
 - Manifests and lockfiles for the real stack and versions; build, lint, CI, env, and deploy config.
 - Entry points, layout, the code the seed touches, and its tests.
 - `README`, agent instructions (`AGENTS.md`, `CLAUDE.md`, rules folders), ADRs, recent `git log`.
 - Earlier plans in `master-plans/` (and a legacy root `MASTER-PLAN.md`) that touch the seed: build on their decisions or name the departure. A plan still marked DRAFT decided nothing.
 
-For a broad codebase, send read-only subagents, one per area, or go area by area.
+Use read-only subagents, one per area, only when the relevant code will not fit in two batches.
 
 Then pick the **tier**, the higher one when torn:
 
@@ -43,9 +43,9 @@ Then pick the **tier**, the higher one when torn:
 |---|---|---|
 | S | Up to 3 files, no new dependency, no data-model change | 1 batch, yourself |
 | M | A feature across modules, a data-model change, or one new dependency | 3 batches, yourself |
-| L | A new project or platform, or several new dependencies | up to 5 subagents at once, one per independent topic, 3 batches each |
+| L | A new project or platform, or several new dependencies | up to 3 subagents at once, each taking a group of related topics, 3 batches each |
 
-The tier bounds breadth, never rigor: every "Done when" holds, so past the budget keep going until it is met. Re-tier when an answer changes the scope.
+The tier bounds breadth, never rigor: past the budget, keep going until the "Done when" holds. Re-tier when an answer changes the scope.
 
 Done when every statement about the project cites a `path:line` or command output, you can name the conventions (style, patterns, tests) to follow, and the tier is set.
 
@@ -55,8 +55,8 @@ The user owns **decisions**; **facts** are yours to find. Every run grills at le
 
 The decisions that need no research: scope, tier if it was close, target users, platforms, scale, budget, hosting, deadline, existing accounts, quality bar, conflicts between references.
 
-- **Tier L**: ask the open ones now, so the answers shrink what step 4 has to cover. Where your agent has background subagents, first launch research that no answer can change.
-- **Tiers S and M**: research costs less than an extra round, so carry them into step 5 and ask everything together. Ask now only when an answer could make the research pointless.
+- **Tier L**: ask the open ones now, so the answers shrink step 4. Where your agent has background subagents, first launch the research no answer can change.
+- **Tiers S and M**: carry them into step 5 and ask everything together. Ask now only when an answer could make the research pointless.
 
 ### Question format
 
@@ -65,7 +65,7 @@ Ask through your **question tool**, the built-in one that shows clickable choice
 - **Per call**: as many questions as the tool allows, 3 when unknown.
 - **Question**: one self-contained sentence, at most 200 characters, ending in "?".
 - **Header**: a unique label of at most 12 characters.
-- **Options**: 2–3 mutually exclusive choices, single-select, labels of 1–5 words that make sense alone. Recommended first, its label ending in "(Recommended)". Add a one-sentence trade-off where the tool allows. The tool adds free-text entry itself; a typed answer is a real answer.
+- **Options**: 2–3 mutually exclusive choices, single-select, labels of 1–5 words that make sense alone. Recommended first, its label ending in "(Recommended)". Add a one-sentence trade-off where the tool allows. The tool adds free-text entry itself.
 
 **Fallback**: with no question tool, or when it errors or returns a skipped or canned answer ("user not available"), ask the round as numbered plain-text questions, each with a recommended answer that "yes" accepts. A skipped or canned answer is never consent: record that decision under Assumptions.
 
@@ -75,7 +75,7 @@ Done when each of these is answered, recorded under Assumptions, or carried to s
 
 List the claims the plan will rest on: each technology, API, protocol, platform, and domain constraint in play, plus references named but not supplied. Settle each one:
 
-- **Project facts** (versions, config, behavior) are settled by step 2; cite the `path:line`.
+- **Project facts** come from step 2; cite the `path:line`.
 - **Primary sources** settle the rest: official docs, release notes, changelogs, specs, source code. Check versions as of today; model memory lags.
 - **Field knowledge**: for every new or upgraded dependency, at least one search for known issues, regressions, limits, and migration notes.
 
@@ -87,15 +87,15 @@ Done when every claim carries a source link, a `path:line`, or an UNVERIFIED mar
 
 ## 5. Grill: remaining rounds
 
-Ask what step 3 carried over and what research opened: stack choices, trade-offs, and edge-case behavior that is a product choice (what a sync conflict keeps, what happens at a quota). Work in **rounds**: each asks every decision whose prerequisites are settled, so a later round holds only what an earlier answer opened. When an answer opens a new claim, settle it in one batch. If no round has been asked and nothing is open, confirm the riskiest assumptions and the biggest stack choices. Use the `grilling` skill's method if installed.
+Ask what step 3 carried over and what research opened: stack choices, trade-offs, and edge-case behavior that is a product choice (what a sync conflict keeps, what happens at a quota). Work in **rounds**: each asks every decision whose prerequisites are settled, so a later round holds only what an earlier answer opened. When an answer opens a new claim, settle it in one batch. If no round has been asked and nothing is open, confirm the riskiest assumptions and the biggest stack choices.
 
 Done when no decision is silently assumed: each is answered by the user, or listed under Assumptions with your recommended default.
 
 ## 6. Write the draft
 
-After the last answer, sweep the edge cases (below), then write the plan once, in one call, straight to `master-plans/YYYY-MM-DD-<slug>.md` in the project root (or working directory): today's date, a slug of 2–5 lowercase hyphenated words, `-2`, `-3` appended when taken. Leave existing plans as they are.
+After the last answer, sweep the edge cases (below) and settle any claim still open, then write the plan once, in one call, straight to `master-plans/YYYY-MM-DD-<slug>.md` in the project root (or working directory): today's date, a slug of 2–5 lowercase hyphenated words, `-2`, `-3` appended when taken. Leave existing plans as they are.
 
-Drop a section only when it has no content for this task:
+State each fact in the section that owns it and point to it by ID elsewhere. Drop a section that has no content for this task. **Tier S** uses only Objective, Context, Requirements, Edge Cases, Implementation Phases, Verification, and Assumptions, plus any other section that holds something the implementer would otherwise miss.
 
 ```markdown
 > **DRAFT: not confirmed. Do not implement.**
@@ -123,7 +123,7 @@ Ordered. Each: concrete steps, files touched, requirement IDs, a checkable compl
 ## Pitfalls
 Gotchas for this stack and task, each with source and countermeasure.
 ## Verification
-How each F, N, and E is proven, by ID: tests by level, commands, manual checks.
+The commands to run, manual checks, and how each F and N is proven where no Edge Cases test covers it.
 ## Risks
 Risk | likelihood | impact | mitigation.
 ## Out of Scope
@@ -135,7 +135,7 @@ S1, S2, ...: each link once; the plan cites [S1].
 
 ### Stack Verdict
 
-Show, with merciless accuracy, that the stack is the best fit for this project. Each choice that is new, changed, or a close call gets:
+Show with merciless accuracy that the stack fits this project best. Each choice that is new, changed, or a close call gets:
 
 1. **Fit**: the requirements it satisfies, and how (feature, benchmark, ecosystem fact), with sources.
 2. **Rivals**: the serious alternatives, each with its concrete disqualifier here. "More popular" is none; "no SSR streaming, which F4 needs" is.
@@ -146,24 +146,31 @@ A tool the project keeps gets one line: its `path:line` and the requirements it 
 
 ### Edge case sweep
 
-Sweep every requirement against each class and record every case that applies. Where a case would break a requirement, change the design until it holds; only the user can accept the break. Existing users' files and settings keep working unless the user decided otherwise. Each test names how it runs, including any helper it needs.
+Sweep every requirement against each class and record every case that applies. Where a case would break a requirement, change the design until it holds; only the user can accept the break. Each test names how it runs, including any helper it needs. Then walk the design through every row in the order the code will run: it must produce the expected behavior.
 
 - **Input**: empty, missing, invalid, duplicate, malicious, boundary values (zero, one, max, over max), very long text.
 - **First run and empty state**: no data, no account, nothing configured.
+- **Existing users**: every setting, env var, and path the project documents, at a non-default value; every input accepted today. All keep working unless the user decided otherwise.
 - **Time and order**: slow network, loading, timeouts, retries, double submit, out-of-order events, concurrent edits, timezones and DST.
 - **Failure**: network down, server error, third-party outage, partial failure, offline, quota or rate limit reached.
 - **Access**: signed out, session expired, insufficient permissions, another user's data.
 - **Presentation**: every viewport and orientation, long or translated text, RTL, keyboard and screen reader, reduced motion, dark mode.
-- **Data lifecycle**: damaged or hand-edited data, existing data under a new schema, deletion, very large datasets, import and export.
+- **Data lifecycle**: damaged or hand-edited data, existing data under a new schema, leftovers and backups from an earlier run, deletion, very large datasets, import and export.
 
 Done when every section is filled, every reference is cited or noted, every requirement has its edge cases or an explicit "none", every phase has a completion criterion, and every stack choice survives its Stack Verdict.
 
 ## 7. Confirm
 
-Reply with the **summary**: file path, objective, tier, one line per stack choice with its deciding factor, phase names, counts of requirements and edge cases, then Unverified and Assumptions in full. Then ask one question in the question format: "Confirm (Recommended)" or "Request changes".
+Reply with the **summary**: file path, objective, tier, one line per stack choice with its deciding factor, phase names, counts of requirements and edge cases, then Unverified and Assumptions in full. Then ask one question in the question format, with these options:
+
+- "Confirm and start": build it now, here. Recommended for tiers S and M.
+- "Confirm only": keep the plan for later. Recommended for tier L.
+- "Request changes".
+
+For tier L, also give the line that starts a fresh session, `Implement <plan path>, phase 1`, so the build does not carry the research along.
 
 On a change, edit the affected sections in the file, reply with what changed, and ask again. Print the whole plan only on request.
 
-Only an explicit confirmation counts. On it, remove the DRAFT line, keep any edits the user made to the file, and name the path.
+Only an explicit confirmation counts. On it, remove the DRAFT line and keep any edits the user made to the file. After "Confirm and start", build phase by phase, each to its completion criterion. After "Confirm only", or a bare "yes" where no question card showed the options, name the path and stop.
 
 **Fallbacks**: when you cannot write files, put the full plan in your reply. With no way to get an answer (a headless run), give the summary and stop; the file stays a DRAFT.

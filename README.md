@@ -34,13 +34,13 @@ The skill runs seven steps in order. Each step ends on an explicit completion cr
 | 4. Research | Settles every claim the plan rests on against official docs, changelogs and specs, plus known issues for each new dependency; checks current versions | Every technical claim has a source (or is flagged UNVERIFIED when the agent has no web access), and task-specific gotchas are collected |
 | 5. Grill, remaining rounds | Asks everything still open, through the agent's question cards, each with a recommended answer: stack choices, trade-offs, edge-case behavior | No decision is silently assumed |
 | 6. Write | Fills a fixed Master Plan template, including an **Edge case sweep** per requirement and a **Stack Verdict** per new tech choice, in a file marked DRAFT | Every section is grounded, every requirement has its edge cases, every phase has a completion criterion |
-| 7. Confirm | Summarizes the draft in chat, asks "Confirm / Request changes" as a question card, edits the file until you confirm, then removes the DRAFT mark | You confirm |
+| 7. Confirm | Summarizes the draft in chat, asks "Confirm and start / Confirm only / Request changes" as a question card, edits the file until you confirm, then removes the DRAFT mark and, if you said so, starts building | You confirm |
 
 ### Fast without cutting corners
 
 A run spends its time on research and writing, so that is where the skill saves:
 
-- **Sized to the task.** A small task gets one batch of lookups; a new project gets up to five research subagents at once. The tier limits how wide the agent fans out, never what counts as done.
+- **Sized to the task.** A small task gets one batch of lookups; a new project gets up to three research subagents at once. The tier limits how wide the agent fans out, never what counts as done.
 - **Batched.** Lookups go out together, because every extra round trip makes the model read the whole conversation again.
 - **Few interruptions.** Small and medium tasks usually ask everything in one round. Large ones ask the big decisions first, so the agent doesn't research options you would have ruled out.
 - **Written once.** The plan goes straight to its file. Changes are edits, not a reprint of the whole plan.
@@ -114,11 +114,10 @@ Plugin installs work too. They prefix the skill name (`/master-plan:master-plan`
 
 ### Optional companions
 
-The skill works on its own. Two other skills make it better when they're installed:
+The skill works on its own. One other skill makes it better when it's installed:
 
 | Skill | What it adds | Without it |
 |---|---|---|
-| [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) from mattpocock/skills | A tighter method for building question rounds as a design tree | The agent builds the rounds itself |
 | Firecrawl's `read-docs` | Fetches current library documentation reliably | The agent uses its built-in web search and fetch |
 
 ## Usage
