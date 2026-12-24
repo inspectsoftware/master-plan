@@ -57,10 +57,10 @@ The two folders read by the most agents are `.agents/skills/` (project) and `~/.
 
 The skill names tools by what they do, and every capability it uses has a fallback:
 
-- **Question cards.** Questions are written to fit every question tool above: one sentence ending in "?", a header of at most 12 characters, 2–3 single-select options of 1–5 words with the recommended one first and marked "(Recommended)", no "Other" option (each tool adds free text itself). A tool that takes one question per call gets one call per question. With no tool, or a skipped or canned answer, the agent asks numbered plain-text questions, each with a recommended answer. A skipped or canned answer never counts as consent.
+- **Question cards.** Questions are written to fit every question tool above: one sentence ending in "?", a header of at most 12 characters, 2–3 single-select options of 1–5 words with the recommended one first and marked "(Recommended)", no "Other" option (each tool adds free text itself). The effort question has four options; where a tool allows only three, Full Throttle is typed. A tool that takes one question per call gets one call per question. With no tool, or a skipped or canned answer, the agent asks numbered plain-text questions, each with a recommended answer. A skipped or canned answer never counts as consent.
 - **Only the main agent asks.** Claude Code, Codex, VS Code, Factory and Devin don't give subagents a question tool, so subagents only research.
 - **No web access.** The agent still writes the plan, marks each unchecked claim `UNVERIFIED (no web access)`, and lists them all in the plan's **Unverified** section.
-- **No subagents, or only blocking ones.** Only large tasks use them. The agent asks round 1 first, then researches topic by topic instead of in parallel.
+- **No subagents, or only blocking ones.** Only large tasks and Full Throttle use them. The agent asks round 1 first, then researches topic by topic instead of in parallel.
 - **No model choice for subagents.** They run on the main model.
 - **No file writing** (chat apps). The agent presents the full plan in its reply instead of writing a draft file.
 - **Headless runs.** With no way to ask, the agent writes the draft, gives the summary and stops. The file keeps its DRAFT mark.

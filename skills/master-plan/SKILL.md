@@ -15,6 +15,25 @@ Work the steps in order, in **batches**: every reply re-reads the whole conversa
 
 Where your agent lacks a tool (subagents, web, image reading, questions, file writing), take the step's fallback.
 
+## Effort
+
+The user picks how hard to work on the plan: the **effort**. Settle it before step 1.
+
+- **Named in the prompt** (`high: <seed>`, "effort low", "full throttle"): use it, say so in one line, and leave it out of the seed. The word has to be about the plan: "low-latency chat" and "high score table" name no effort.
+- **Not named**: ask one question in the question format (step 3), header "Effort", with all four levels as options, Medium recommended. Where the tool caps options at 3, offer Medium, Low, and High, and have the question say that Full Throttle can be typed.
+- **No way to get an answer**: Medium, recorded under Assumptions.
+
+Medium runs the steps exactly as written. The other levels change only this:
+
+| | Low | High | Full Throttle |
+|---|---|---|---|
+| **Research** (step 4) | 1 batch at any tier, yourself. Mark what it leaves open `UNVERIFIED (low effort)` | Twice the tier's batches. Each claim the design would fail without gets a second, independent source | No batch limit. Up to 3 subagents at once at any tier with separate topics. Second sources as in High, and every claim that running code can settle is run |
+| **Grill** (steps 3, 5) | One round in total, for the decisions that change what gets built. The rest go under Assumptions | Also ask about each assumption that is costly to reverse | Also ask about every remaining assumption |
+| **Draft** (step 6) | Tier S sections plus Unverified, at any tier. Edge cases only where data is lost, security breaks, or a requirement or existing user breaks. Stack Verdict: Fit and the strongest rival | As written | As written |
+| **Review** (step 6) | None | Self-review | Independent review |
+
+The tier measures the task; the effort is the user's choice, so keep it whatever the tier. Every level stays grounded, gated, and bound by each "Done when". When the user changes the effort mid-run, apply it from the current step on; when they raise it after the draft, do the research, grill, and review the new level adds, then edit the plan.
+
 ## 1. Read the references
 
 **References** are everything supplied beside the seed: images, files, links. Read each in full and number them R1, R2, ... Turn each into citable facts:
@@ -45,7 +64,7 @@ Then pick the **tier**, the higher one when torn:
 | M | A feature across modules, a data-model change, or one new dependency | 3 batches, yourself |
 | L | A new project or platform, or several new dependencies | up to 3 subagents at once, each taking a group of related topics, 3 batches each |
 
-The tier bounds breadth, never rigor: past the budget, keep going until the "Done when" holds. Re-tier when an answer changes the scope.
+The effort adjusts this budget. The tier bounds breadth, never rigor: past the budget, keep going until the "Done when" holds (at Low, by marking). Re-tier when an answer changes the scope.
 
 Done when every statement about the project cites a `path:line` or command output, you can name the conventions (style, patterns, tests) to follow, and the tier is set.
 
@@ -81,7 +100,7 @@ List the claims the plan will rest on: each technology, API, protocol, platform,
 
 Put the whole claim list into the first batch; later batches cover what it left open. Accept a snippet that answers the claim; when you open a page, ask for the passage that answers it, and open each page once. When only running code settles some claims, test them all in one script, in one of these batches. When a web tool fails or runs out of credits, switch to another. Without web access, mark each unchecked claim `UNVERIFIED (no web access)`.
 
-**Subagent brief** (tier L): the claims to settle, what is known, the batch budget, and the reply format: one line per claim, `claim | source URL | gotcha`, at most 300 words. Use a faster model for them where your agent allows; judgment (grill, Stack Verdict, writing) stays with you.
+**Subagent brief**: the claims to settle, what is known, the batch budget, and the reply format: one line per claim, `claim | source URL | gotcha`, at most 300 words. Use a faster model for them where your agent allows; judgment (grill, Stack Verdict, writing) stays with you.
 
 Done when every claim carries a source link, a `path:line`, or an UNVERIFIED mark, and you have collected the gotchas that would bite this task.
 
@@ -105,7 +124,7 @@ State each fact in the section that owns it and point to it by ID elsewhere. Dro
 ## Unverified
 Each UNVERIFIED claim and what would verify it.
 ## Objective
-What changes, for whom, the observable outcome that marks it done. Tier.
+What changes, for whom, the observable outcome that marks it done. Tier and effort.
 ## References
 R1, R2, ...: what each contributed and where the plan uses it.
 ## Context
@@ -157,11 +176,20 @@ Sweep every requirement against each class and record every case that applies. W
 - **Presentation**: every viewport and orientation, long or translated text, RTL, keyboard and screen reader, reduced motion, dark mode.
 - **Data lifecycle**: damaged or hand-edited data, existing data under a new schema, leftovers and backups from an earlier run, deletion, very large datasets, import and export.
 
-Done when every section is filled, every reference is cited or noted, every requirement has its edge cases or an explicit "none", every phase has a completion criterion, and every stack choice survives its Stack Verdict.
+### Review
+
+High and Full Throttle review the written draft and edit the file until it holds:
+
+- **Self-review** (High): reread the file once as the implementer who has only the plan. Fix every step that needs a guess, every requirement no phase builds, and every edge case the design does not deliver.
+- **Independent review** (Full Throttle): do the self-review, then send up to 3 read-only subagents at once, each given only the plan path, the project, and one job: break the design with edge cases; dry-run the phases against the real code; check that each cited source says what the plan claims. Verify each finding yourself, fix the real ones, and send a new round until one finds nothing that changes the plan, 3 rounds at most. List findings still open under Risks. Without subagents, do each job yourself as a separate pass.
+
+A finding that turns on a user's decision is asked, never settled silently.
+
+Done when every section is filled, every reference is cited or noted, every requirement has its edge cases or an explicit "none", every phase has a completion criterion, every stack choice survives its Stack Verdict, and the effort's review is done.
 
 ## 7. Confirm
 
-Reply with the **summary**: file path, objective, tier, one line per stack choice with its deciding factor, phase names, counts of requirements and edge cases, then Unverified and Assumptions in full. Then ask one question in the question format, with these options:
+Reply with the **summary**: file path, objective, tier, effort, what the review changed (if one ran), one line per stack choice with its deciding factor, phase names, counts of requirements and edge cases, then Unverified and Assumptions in full. Then ask one question in the question format, with these options:
 
 - "Confirm and start": build it now, here. Recommended for tiers S and M.
 - "Confirm only": keep the plan for later. Recommended for tier L.

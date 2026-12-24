@@ -24,7 +24,7 @@ master-plan front-loads all of that into one step you can read, challenge and ap
 
 ## How it works
 
-The skill runs seven steps in order. Each step ends on an explicit completion criterion, so the agent can't hand-wave its way to the next one.
+You pick an [effort level](#effort-levels), then the skill runs seven steps in order. Each step ends on an explicit completion criterion, so the agent can't hand-wave its way to the next one.
 
 | Step | What the agent does | Done when |
 |---|---|---|
@@ -46,6 +46,23 @@ A run spends its time on research and writing, so that is where the skill saves:
 - **Written once.** The plan goes straight to its file. Changes are edits, not a reprint of the whole plan.
 
 The full design rationale is in **[docs/how-it-works.md](docs/how-it-works.md)**.
+
+### Effort levels
+
+You choose how hard the agent works on the plan. Name the level in the prompt, or pick it from the question card the agent shows first:
+
+```
+/master-plan full throttle: a habit tracker with streaks that works offline
+```
+
+| Effort | What you get | Good for |
+|---|---|---|
+| **Low** | One batch of research, one round of questions, a short plan. Claims it didn't get to are marked UNVERIFIED | Small or familiar work, a quick first look |
+| **Medium** (default) | Research sized to the task, questions until nothing is open, the full edge case sweep and Stack Verdict | Most tasks |
+| **High** | Twice the research, second sources for the claims the design depends on, and a self-review of the draft | Unfamiliar stacks, changes that are hard to undo |
+| **Full Throttle** | No research limit, claims tested by running code, and independent reviewers that attack the draft until they find nothing new (up to 3 rounds) | Work where a wrong plan is very expensive. It uses by far the most tokens and time |
+
+Every level cites its claims, asks you at least one round of questions, and waits for your confirmation. The effort is separate from the size (S, M, L), which the agent works out from the task.
 
 ### Edge cases
 
@@ -122,7 +139,7 @@ The skill works on its own. One other skill makes it better when it's installed:
 
 ## Usage
 
-**Explicitly:** run the trigger from the table with your idea, feature or task, as vague or as detailed as you like. Or just ask for "a master plan for …".
+**Explicitly:** run the trigger from the table with your idea, feature or task, as vague or as detailed as you like, with an [effort level](#effort-levels) in front if you want to skip that question. Or just ask for "a master plan for …".
 
 **Suggested automatically:** when you ask your agent to build a new feature, app, project, idea, UI, page or screen, it offers master-plan in one line before writing code. Say yes to plan first, or ignore it to go straight to coding.
 

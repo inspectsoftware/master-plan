@@ -50,6 +50,17 @@ whether to chart client-side or pre-render.
 
 Both work. The second one skips about two grill rounds and gets a more specific Stack Verdict.
 
+### Choosing the effort
+
+Put the level in front of the seed, `/master-plan low: …`, or pick it from the card.
+
+- **Low** when you know the stack and mostly want the decisions and steps written down. Read the Unverified section before you confirm.
+- **Medium** when in doubt.
+- **High** when a mistake is hard to undo: payments, auth, data migrations, a stack nobody on the project knows.
+- **Full Throttle** when a wrong plan would cost days. Expect a long run and heavy token use.
+
+You can change it mid-run ("go to high"). Raising it after the draft adds the missing research and review to the same file.
+
 ### Attaching references
 
 - **Paste images directly** into the prompt: mockups, screenshots of an app you like, whiteboard photos. The agent reads each one and lists what it shows and what it leaves out.
@@ -71,7 +82,7 @@ Every run asks at least one round, even when your prompt is detailed; then the r
 
 The chat shows a summary; the plan itself is the file it names, marked DRAFT until you confirm. Open that file, or ask for the full plan in chat. The plan is grounded by design, which makes it checkable. Review it like a design doc, not like a chat reply:
 
-- [ ] **Unverified:** if this section exists, the agent had no web access for those claims. Check each one, or rerun in an agent with web search.
+- [ ] **Unverified:** if this section exists, the agent had no web access for those claims, or ran at Low effort. Check each one, rerun in an agent with web search, or raise the effort.
 - [ ] **Objective:** is the done-condition something you could actually observe?
 - [ ] **Context:** do the `path:line` citations match your project? Open two or three of them.
 - [ ] **References:** is every attachment listed, and does each requirement drawn from one cite it?
@@ -118,7 +129,7 @@ Strong (names this project):
 
 - Add or remove template sections. A team might add "Accessibility", "Cost estimate" or "Rollout".
 - Change where the plan is saved, for example `docs/plans/<name>.md`.
-- Adjust the research budgets in the tier table.
+- Adjust the research budgets in the tier table, or what each level does in the effort table.
 - Add house sources to step 4: an internal wiki, a company ADR repo.
 - Tighten the trigger list in the `description` if the offer fires too often for you.
 
@@ -130,7 +141,7 @@ Strong (names this project):
 - The edge case sweep's fixed list. Replacing it with "consider edge cases" brings back happy-path plans; add classes freely, but keep the list.
 - The DRAFT line, removed only after approval. It is what stops a later session from building an unreviewed plan.
 - The tier table's rule that it bounds breadth, not rigor. Letting a tier relax the "Done when" lines makes small plans unreliable.
-- The batching rule, and no subagents below tier L. In testing, one lone research subagent used more tokens than the main agent needed for the same research.
+- The batching rule, and no subagents below tier L except at Full Throttle. In testing, one lone research subagent used more tokens than the main agent needed for the same research.
 - The question format. Its limits (2–3 options, 12-character headers, "(Recommended)" first, no "Other") are the common ground of every agent's question tool; loosening them breaks cards on the strictest agents.
 - Spec-only frontmatter. Adding fields like `argument-hint` or `disable-model-invocation` makes Claude.ai and the spec validator reject the skill.
 
@@ -148,6 +159,7 @@ Keep the `description` short: most agents keep it in context in every session.
 | Grill questions are about facts | The agent skipped the lookup | Answer "look it up". Facts are its job |
 | Stack Verdict reads like marketing copy | The fails-for-any-project rule wasn't applied | Quote the rule back: "this justification would fit any project; redo it against my requirements" |
 | An attached image isn't reflected in the plan | Step 1 skimmed or skipped it | Point at it: "R2 isn't cited anywhere, redo step 1 for it" |
-| Plan is huge for a small task | The task was sized too high, or didn't need a Master Plan | Say "tier S" in your prompt, or skip the skill; see "When to use it" |
-| Research feels thin for a risky task | The task was sized too low | Say "tier L" in your prompt or in round 1 |
+| Plan is huge for a small task | The task was sized too high, or didn't need a Master Plan | Say "tier S" or pick Low effort, or skip the skill; see "When to use it" |
+| Research feels thin for a risky task | The task was sized too low, or the effort is too low for the risk | Say "tier L" in your prompt or in round 1, or raise the effort to High |
+| It asks for the effort every time | No level was named | Name it in the prompt: `/master-plan medium: …` |
 | A plan file says DRAFT | It was never confirmed (an abandoned or headless run) | Review and confirm it, or delete it; later plans don't treat it as decided |

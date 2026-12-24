@@ -20,6 +20,27 @@ Agents tend toward **premature completion**: once later steps are visible, atten
 
 The criteria are also *demanding* on purpose. "Every technical claim carries a source" forces far more research than "research the stack" would, because the agent can't stop until the last claim is covered.
 
+## Effort
+
+**What happens:** before step 1 the agent settles how hard to work on the plan: Low, Medium, High or Full Throttle. It uses the level named in the prompt (`high: …`) and otherwise asks. With no way to ask, it takes Medium and lists that under Assumptions.
+
+| | Low | Medium | High | Full Throttle |
+|---|---|---|---|---|
+| Research | 1 batch, the rest marked UNVERIFIED | The tier's budget | Twice the tier's batches, second sources for the claims the design depends on | No batch limit, subagents at any tier, claims tested by running code |
+| Questions | One round, only what changes the build | Until nothing is open | Also assumptions that are costly to reverse | Also every remaining assumption |
+| Plan | Tier S sections, serious edge cases only, short Stack Verdict | Full | Full | Full |
+| Review of the draft | None | None | By the agent itself | By independent subagents, up to 3 rounds |
+
+**Why it is separate from the tier:** the tier is a fact about the task, so the agent finds it. The effort is a decision about your time and usage, so you make it. A one-file change to billing code can deserve High; a throwaway app can be fine on Low.
+
+**Why it is asked first:** it sets the research budget, and you are still at the keyboard. Naming it in the prompt skips the question.
+
+**Why Low is still safe:** it cuts how much gets checked, never what is said about it. A claim that wasn't checked is marked, a decision that wasn't asked is listed under Assumptions, and nothing is built before you confirm.
+
+**Why the reviewers are separate agents:** an agent rereading its own plan fills the gaps from memory. A reviewer that has only the file and the project cannot. The three-round limit keeps the loop from running on ever smaller findings.
+
+This is not your agent's own reasoning-effort setting (such as `/effort` in Claude Code). A skill can't change that one, and the two combine.
+
 ## Step 1: Read the references
 
 **What happens:** The agent reads everything you supplied beside the prompt (images, PDFs, docs, specs, data samples, code, links) and numbers them R1, R2, … so the plan can cite them.
@@ -48,11 +69,11 @@ A reference you only name ("like Linear's inbox") is researched in step 4. A fil
 | M | A feature across modules, a data-model change, or one new dependency | 3 batches, by the main agent |
 | L | A new project or platform, or several new dependencies | up to 3 subagents at once, each taking a group of related topics, 3 batches each |
 
-**Why tiers:** Anthropic found that agents [struggle to judge how much effort a task deserves](https://www.anthropic.com/engineering/multi-agent-research-system), so the prompt has to give them a scale. The tier limits how wide the agent fans out, never what counts as done: when claims are still open at the budget, the agent keeps going. Override it any time by saying "tier L".
+**Why tiers:** Anthropic found that agents [struggle to judge how much effort a task deserves](https://www.anthropic.com/engineering/multi-agent-research-system), so the prompt has to give them a scale. The tier limits how wide the agent fans out, never what counts as done: when claims are still open at the budget, the agent keeps going, except at Low effort, which marks them UNVERIFIED instead. Override it any time by saying "tier L".
 
 **Why batches:** every time the agent replies or calls a tool, the model reads the whole conversation again. Ten lookups sent together cost one such pass; ten sent one by one cost ten. So the budget counts batches, not lookups.
 
-**Why no subagents below L:** a subagent starts its own conversation and pays for its own passes. While testing this version, one subagent researching a single new dependency used more tokens than the main agent needed to read the project, do the same research and ask its questions. Subagents earn that back when several independent topics run side by side.
+**Why no subagents below L, except at Full Throttle:** a subagent starts its own conversation and pays for its own passes. While testing this version, one subagent researching a single new dependency used more tokens than the main agent needed to read the project, do the same research and ask its questions. Subagents earn that back when several independent topics run side by side.
 
 **Greenfield:** an empty directory makes this step a one-line note, and the plan's Context section says "greenfield".
 
@@ -73,7 +94,7 @@ Questions go through the agent's built-in question tool: the clickable card Clau
 |---|---|
 | One sentence, at most 200 characters, ending in "?" | VS Code's limit; Gemini and Kimi expect a question mark |
 | A unique header of at most 12 characters | The tightest limit (Claude Code, Codex, Kimi); VS Code keys answers by header |
-| 2–3 options, single-select, labels of 1–5 words | Codex allows only 2–3 options; several tools have no multi-select |
+| 2–3 options, single-select, labels of 1–5 words | Codex allows only 2–3 options; several tools have no multi-select. The effort question has four; where a tool stops at three, Full Throttle is typed |
 | Recommended option first, labelled "(Recommended)" | The convention in Codex and OpenCode, and it lets you accept with one click |
 | Descriptions optional, never essential | Cline, Roo, Amp and Factory show plain options without descriptions |
 | No "Other" option | Every tool adds free-text entry itself |
@@ -100,7 +121,7 @@ Field knowledge ends up in the plan's **Pitfalls** section with a source and a c
 
 **Some claims need running code.** When no source settles a claim, the agent tests it, with all such claims in one script. Limiting this further made runs faster, but both medium test plans then shipped a concurrency bug ([results](../evals/results.md)).
 
-**Subagents** (tier L) get a fixed brief: the exact claims to settle, and a reply of one `claim | source URL | gotcha` line each, at most 300 words. The sources survive the hand-off, and page dumps stay out of the main context. They run on a faster model where the agent allows it, because looking things up needs less judgment than deciding what they mean; the grill, the Stack Verdict and the writing stay on the main model.
+**Subagents** (tier L, or any tier at Full Throttle) get a fixed brief: the exact claims to settle, and a reply of one `claim | source URL | gotcha` line each, at most 300 words. The sources survive the hand-off, and page dumps stay out of the main context. They run on a faster model where the agent allows it, because looking things up needs less judgment than deciding what they mean; the grill, the Stack Verdict and the writing stay on the main model.
 
 **No web access:** some agents can't search the web (Cline, for example, can only fetch a page it's given). The skill doesn't stall or fall back on memory silently. Each claim it couldn't check is marked `UNVERIFIED (no web access)` and listed in the plan's **Unverified** section, at the very top, so you know exactly what to check before building. When one web tool runs out of credits mid-run, the agent switches to another before marking anything.
 
@@ -129,7 +150,7 @@ The template is fixed, so every Master Plan reads the same way and you know wher
 | Section | What it holds | Why it's there |
 |---|---|---|
 | Unverified | Claims the agent couldn't check without web access, and what would verify them | Puts the weak spots first, where you can't miss them |
-| Objective | What, for whom, the observable outcome that means done, and the tier | A plan with no finish line drifts |
+| Objective | What, for whom, the observable outcome that means done, the tier and the effort | A plan with no finish line drifts |
 | References | R1, R2, …: what each contributed and where it's used | Makes your attachments traceable into requirements |
 | Context | Current state with `path:line`, constraints, conventions | Ties the plan to the real codebase |
 | Requirements | Testable functional requirements (F1, F2, …); non-functional ones (N1, …) with numbers | "Fast" can't be tested; "p95 < 200 ms" can. Stack choices point back to these numbers |
@@ -178,9 +199,13 @@ The closing rule does most of the work: **a justification that would hold for an
 
 Close calls are stated as close calls, with the trade-off and the deciding factor spelled out. Forcing fake certainty would undermine the rest of the verdict.
 
+### The review
+
+At High the agent rereads the finished draft as someone who has only the plan, and fixes every step that needs a guess. At Full Throttle it then sends up to three read-only subagents, each with one job: break the design, dry-run the phases against the real code, and check that the sources say what the plan claims. The agent verifies each finding before changing the plan, and lists what is still open after three rounds under Risks.
+
 ## Step 7: Confirm
 
-The agent replies with a summary: where the file is, the objective, the tier, each stack choice with its deciding factor, the phases, and the **Unverified** and **Assumptions** sections in full, because those are the parts that need your eyes most. Then it asks one question card:
+The agent replies with a summary: where the file is, the objective, the tier and effort, what a review changed, each stack choice with its deciding factor, the phases, and the **Unverified** and **Assumptions** sections in full, because those are the parts that need your eyes most. Then it asks one question card:
 
 - **Confirm and start** builds it right away, in this conversation. Recommended for tiers S and M.
 - **Confirm only** keeps the plan for later. Recommended for tier L, with the line that starts a fresh session.
