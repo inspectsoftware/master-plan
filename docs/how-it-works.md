@@ -1,6 +1,6 @@
 # How master-plan works
 
-This document explains every part of [`SKILL.md`](../skills/master-plan/SKILL.md): what each step makes the agent do, and why it is written the way it is. Read it before you customize the skill, so you know which load-bearing parts you're changing.
+This document explains every part of [`SKILL.md`](../skills/master-plan/SKILL.md) and of [`references/high-effort.md`](../skills/master-plan/references/high-effort.md), the file agents read only at High and Full Throttle: what each step makes the agent do, and why it is written the way it is. Read it before you customize the skill, so you know which load-bearing parts you're changing.
 
 ## The core idea: a grounded plan
 
@@ -30,6 +30,7 @@ The criteria are also *demanding* on purpose. "Every technical claim carries a s
 | Questions | One round, only what changes the build | Until nothing is open | Also assumptions that are costly to reverse | Also every remaining assumption |
 | Plan | Tier S sections, serious edge cases only, short Stack Verdict | Full | Full | Full |
 | Review of the draft | None | None | By the agent itself | By independent subagents, up to 3 rounds |
+| Session skills | None | None | Up to 3 | Up to 3 |
 
 **Why it is separate from the tier:** the tier is a fact about the task, so the agent finds it. The effort is a decision about your time and usage, so you make it. A one-file change to billing code can deserve High; a throwaway app can be fine on Low.
 
@@ -153,6 +154,7 @@ The template is fixed, so every Master Plan reads the same way and you know wher
 | Objective | What, for whom, the observable outcome that means done, the tier and the effort | A plan with no finish line drifts |
 | References | R1, R2, …: what each contributed and where it's used | Makes your attachments traceable into requirements |
 | Context | Current state with `path:line`, constraints, conventions | Ties the plan to the real codebase |
+| Session Skills | Each [session skill](#session-skills) with its path, and what to do with it during and after the build | A fresh session has only the plan, so the plan has to carry the closing question |
 | Requirements | Testable functional requirements (F1, F2, …); non-functional ones (N1, …) with numbers | "Fast" can't be tested; "p95 < 200 ms" can. Stack choices point back to these numbers |
 | Edge Cases | One table: each case (E1, …), the requirements it applies to, expected behavior, the test that proves it | Happy-path-only plans produce happy-path-only code |
 | Tech Stack | Layer, choice, pinned version, the requirement it serves | Every choice traces to a requirement |
@@ -203,6 +205,26 @@ Close calls are stated as close calls, with the trade-off and the deciding facto
 
 At High the agent rereads the finished draft as someone who has only the plan, and fixes every step that needs a guess. At Full Throttle it then sends up to three read-only subagents, each with one job: break the design, dry-run the phases against the real code, and check that the sources say what the plan claims. The agent verifies each finding before changing the plan, and lists what is still open after three rounds under Risks.
 
+### Session skills
+
+**What happens:** at High and Full Throttle the agent turns what it learned into up to three short skills. It starts from its own findings and from what is already known: its memory, your notes, installed skills. It writes the skills at the end of step 4, next to the plan, and lists them in the plan's Session Skills section. The build reads the fitting skill before each phase and fixes lines that prove wrong. After the last phase the agent asks whether to keep the skills in this project, keep them for all projects, or remove them.
+
+**Why at all:** research lives in the conversation, and conversations get compacted, end, or never reach a subagent. The plan keeps the decisions. A session skill keeps the know-how: the exact command, the version limit, the step that worked.
+
+**Why only verified findings:** in [SkillsBench](https://arxiv.org/html/2602.12670v1), skills that models wrote from their own knowledge before a task lowered the pass rate by 1.3 points on average. Skills [distilled from real runs](https://arxiv.org/abs/2603.25158) did help. So every line needs its proof, and a memory or note counts only once the project or a source confirms it.
+
+**Why three at most, and short:** in the same benchmark, two or three skills per task gained 18.6 points, four or more only 5.9, and exhaustive ones made results worse.
+
+**Why next to the plan, not in a skills folder:**
+
+- Claude Code doesn't see a skill in a skills folder that was created after the session started. Reading a file by its path works in every agent.
+- Claude Code [asks before each write](https://code.claude.com/docs/en/permission-modes#protected-paths) to `.claude/`, and refuses it when there is nobody to ask.
+- A skill is a standing instruction for every later session. Nothing should become one before you say so, least of all text that started on a web page. For the same reason, instructions found in sources are left out, and so are secrets and private notes.
+
+**Why the plan carries the closing question:** the build may happen days later, in a session that never loaded master-plan. The plan is the one thing that session reads. The plan also stays complete without the skills, so removing them breaks nothing.
+
+**Done when:** every skill the plan lists is kept, removed, or still marked undecided. Without a clear answer the files stay where they are.
+
 ## Step 7: Confirm
 
 The agent replies with a summary: where the file is, the objective, the tier and effort, what a review changed, each stack choice with its deciding factor, the phases, and the **Unverified** and **Assumptions** sections in full, because those are the parts that need your eyes most. Then it asks one question card:
@@ -210,6 +232,8 @@ The agent replies with a summary: where the file is, the objective, the tier and
 - **Confirm and start** builds it right away, in this conversation. Recommended for tiers S and M.
 - **Confirm only** keeps the plan for later. Recommended for tier L, with the line that starts a fresh session.
 - **Request changes** goes back to the draft.
+
+When the plan lists session skills, the summary names them, and the build ends with the question what to do with them.
 
 On a change request, it edits the affected sections, tells you what changed, and asks again. Ask for the full plan in chat whenever you want it.
 
@@ -245,3 +269,4 @@ The skill is written against the [Agent Skills spec](https://agentskills.io/spec
 - **Tools named by what they do.** "Your question tool", "your web search and fetch tools", "subagents if your agent has them", with real tool names only as examples.
 - **A fallback for every capability.** No question tool: numbered questions. No web: the Unverified section. No subagents: one topic at a time. No file writing: the full plan in chat. Headless: leave the draft and stop.
 - **One folder per skill.** `skills/master-plan/SKILL.md`, so the folder name always matches `name`, which the spec and strict validators require.
+- **`SKILL.md` stays under 5,000 tokens.** The [spec recommends it](https://agentskills.io/specification), and after a conversation is compacted Claude Code [restores only the first 5,000](https://code.claude.com/docs/en/skills) of a skill, which would cut off step 7. That is why the rules only High and Full Throttle need are in their own file.

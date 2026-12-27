@@ -59,10 +59,18 @@ You choose how hard the agent works on the plan. Name the level in the prompt, o
 |---|---|---|
 | **Low** | One batch of research, one round of questions, a short plan. Claims it didn't get to are marked UNVERIFIED | Small or familiar work, a quick first look |
 | **Medium** (default) | Research sized to the task, questions until nothing is open, the full edge case sweep and Stack Verdict | Most tasks |
-| **High** | Twice the research, second sources for the claims the design depends on, and a self-review of the draft | Unfamiliar stacks, changes that are hard to undo |
-| **Full Throttle** | No research limit, claims tested by running code, and independent reviewers that attack the draft until they find nothing new (up to 3 rounds) | Work where a wrong plan is very expensive. It uses by far the most tokens and time |
+| **High** | Twice the research, second sources for the claims the design depends on, a self-review of the draft, and [session skills](#session-skills) | Unfamiliar stacks, changes that are hard to undo |
+| **Full Throttle** | No research limit, claims tested by running code, and independent reviewers that attack the draft until they find nothing new (up to 3 rounds), and [session skills](#session-skills) | Work where a wrong plan is very expensive. It uses by far the most tokens and time |
 
 Every level cites its claims, asks you at least one round of questions, and waits for your confirmation. The effort is separate from the size (S, M, L), which the agent works out from the task.
+
+### Session skills
+
+At High and Full Throttle the agent also writes down what it learned, as up to three short skills: how to run your project's tests, how a library really behaves in the version you use, the gotcha that cost it two tries. Only things it read, ran or confirmed in this run go in, each with its proof.
+
+They sit next to the plan, in `master-plans/<plan>-skills/`, where no other session loads them. The build reads them before each phase and corrects them when they turn out wrong, also when you start it later in a fresh session.
+
+When the last phase is done, the agent asks what to do with them: **keep in this project**, **keep for all projects**, or **remove them**. Until you answer, nothing is moved or deleted.
 
 ### Edge cases
 
@@ -163,7 +171,9 @@ The skill works on its own. One other skill makes it better when it's installed:
 
 ```
 master-plan/
-├── skills/master-plan/SKILL.md   # the skill: the only file agents load
+├── skills/master-plan/
+│   ├── SKILL.md                  # the skill
+│   └── references/high-effort.md # what High and Full Throttle add, read only at those levels
 ├── .claude-plugin/               # Claude Code plugin + marketplace (also read by Codex and Copilot)
 ├── gemini-extension.json         # Gemini CLI extension manifest
 ├── .github/workflows/scan.yml    # HOL plugin scanner on every push
@@ -184,9 +194,15 @@ python evals/run.py judge
 python evals/run.py compare old new
 ```
 
+`run` plans at the default effort; `--effort high` picks another one. To test session skills from writing them to the closing question, plan and build one seed at High:
+
+```bash
+python evals/run.py skills worktree S   # or M, which runs without permission prompts in a temp folder
+```
+
 ## Releasing
 
-After changing `skills/master-plan/SKILL.md`, rebuild the ZIP for Claude.ai and ChatGPT and attach it to a new release:
+After changing anything in `skills/master-plan/`, rebuild the ZIP for Claude.ai and ChatGPT and attach it to a new release:
 
 ```bash
 python -c "import shutil; shutil.make_archive('master-plan', 'zip', 'skills', 'master-plan')"

@@ -1,6 +1,6 @@
 # Agent support
 
-master-plan is a standard [Agent Skill](https://agentskills.io/specification): one `SKILL.md` with only spec frontmatter (`name`, `description`, `license`, `compatibility`). Any agent that reads Agent Skills can run it. This page lists, per agent, where skills live, how to trigger one, which tool shows question cards, and the quirks that matter for master-plan.
+master-plan is a standard [Agent Skill](https://agentskills.io/specification): a `SKILL.md` with only spec frontmatter (`name`, `description`, `license`, `compatibility`), and one reference file that is read at High and Full Throttle. Install the whole folder. Any agent that reads Agent Skills can run it. This page lists, per agent, where skills live, how to trigger one, which tool shows question cards, and the quirks that matter for master-plan.
 
 Researched against each agent's official docs on 2026-12-15. Claude Code is tested; every other row is **from official docs, not yet tested**. Agents change fast: if a row is wrong, please [open an issue](https://github.com/inspectsoftware/master-plan/issues).
 
@@ -62,8 +62,9 @@ The skill names tools by what they do, and every capability it uses has a fallba
 - **No web access.** The agent still writes the plan, marks each unchecked claim `UNVERIFIED (no web access)`, and lists them all in the plan's **Unverified** section.
 - **No subagents, or only blocking ones.** Only large tasks and Full Throttle use them. The agent asks round 1 first, then researches topic by topic instead of in parallel.
 - **No model choice for subagents.** They run on the main model.
-- **No file writing** (chat apps). The agent presents the full plan in its reply instead of writing a draft file.
-- **Headless runs.** With no way to ask, the agent writes the draft, gives the summary and stops. The file keeps its DRAFT mark.
+- **Session skills** (High and Full Throttle). They sit next to the plan and are read by path, so no agent has to reload its skills during a run. Only a skill you keep goes into the agent's own skills folder.
+- **No file writing** (chat apps). The agent presents the full plan in its reply instead of writing a draft file, and writes no session skills.
+- **Headless runs.** With no way to ask, the agent writes the draft, gives the summary and stops. The file keeps its DRAFT mark, and session skills stay undecided.
 
 ## Quirks worth knowing
 
