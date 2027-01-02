@@ -1,6 +1,6 @@
 # How master-plan works
 
-This document explains every part of [`SKILL.md`](../skills/master-plan/SKILL.md) and of [`references/high-effort.md`](../skills/master-plan/references/high-effort.md), the file agents read only at High and Full Throttle: what each step makes the agent do, and why it is written the way it is. Read it before you customize the skill, so you know which load-bearing parts you're changing.
+This document explains every part of [`SKILL.md`](../skills/master-plan/SKILL.md) and of the files in [`references/`](../skills/master-plan/references), which agents read only in the runs that need them: what each step makes the agent do, and why it is written the way it is. Read it before you customize the skill, so you know which load-bearing parts you're changing.
 
 ## The core idea: a grounded plan
 
@@ -22,19 +22,20 @@ The criteria are also *demanding* on purpose. "Every technical claim carries a s
 
 ## Effort
 
-**What happens:** before step 1 the agent settles how hard to work on the plan: Low, Medium, High or Full Throttle. It uses the level named in the prompt (`high: …`) and otherwise asks. With no way to ask, it takes Medium and lists that under Assumptions.
+**What happens:** the agent works at the level named in the prompt (`high: …`): Low, Medium, High or Full Throttle. Without one it starts at Medium and, once step 2 has sized the task, goes to High if the task is tier L and has a [hazard](#hazards). It says so in one line and keeps working.
 
 | | Low | Medium | High | Full Throttle |
 |---|---|---|---|---|
 | Research | 1 batch, the rest marked UNVERIFIED | The tier's budget | Twice the tier's batches, second sources for the claims the design depends on | No batch limit, subagents at any tier, claims tested by running code |
 | Questions | One round, only what changes the build | Until nothing is open | Also assumptions that are costly to reverse | Also every remaining assumption |
 | Plan | Tier S sections, serious edge cases only, short Stack Verdict | Full | Full | Full |
-| Review of the draft | None | None | By the agent itself | By independent subagents, up to 3 rounds |
+| Review of the draft, no hazard | None | None | By the agent itself | By independent subagents, up to 3 rounds |
+| Review of the draft, hazard | One skeptic | One skeptic | By the agent itself, then one skeptic | By independent subagents, up to 3 rounds |
 | Session skills | None | None | Up to 3 | Up to 3 |
 
-**Why it is separate from the tier:** the tier is a fact about the task, so the agent finds it. The effort is a decision about your time and usage, so you make it. A one-file change to billing code can deserve High; a throwaway app can be fine on Low.
+**Why it is separate from the tier:** the tier is a fact about the task, so the agent finds it. The effort is a decision about your time and usage, so a level you name always wins. A one-file change to billing code can deserve High; a throwaway app can be fine on Low.
 
-**Why it is asked first:** it sets the research budget, and you are still at the keyboard. Naming it in the prompt skips the question.
+**Why it is not asked:** up to 1.5.0 the agent asked before every run. That cost a round trip and came before anyone had looked at the task. The size and the hazards answer the question well enough, and one line leaves you the last word. Low and Full Throttle are never picked for you, because one skips checks and the other costs far more.
 
 **Why Low is still safe:** it cuts how much gets checked, never what is said about it. A claim that wasn't checked is marked, a decision that wasn't asked is listed under Assumptions, and nothing is built before you confirm.
 
@@ -78,6 +79,18 @@ A reference you only name ("like Linear's inbox") is researched in step 4. A fil
 
 **Greenfield:** an empty directory makes this step a one-line note, and the plan's Context section says "greenfield".
 
+### Hazards
+
+**What happens:** the agent names every hazard the task touches: money, saved data, auth or secrets, concurrency, or anything that cannot be undone. Each one earns the draft an [independent review](#the-review), at any effort.
+
+**Why it is separate from tier and effort:** a three-file change to a payment webhook is small and dangerous. Before this rule, only High and Full Throttle reviewed a draft, and in one eval round both medium plans, written without a review, had [a concurrency bug](../evals/results.md).
+
+### Lessons
+
+**What happens:** step 2 also reads `master-plans/LESSONS.md`, a short list of what earlier plans in this project got wrong, each with what to check next time. The [build](#the-build) writes it.
+
+**Why:** the difference between a plan and what was built is the best evidence of what planning misses in this project, and it used to be lost when the build ended. The file is capped at 30 lines because every later plan reads it.
+
 ## Step 3: Grill, round 1
 
 **What happens:** the agent separates **facts**, which it can find, from **decisions**, which only you can make. Some decisions need no research: scope, target users, platforms, scale, budget, hosting, deadline, existing accounts, quality bar, and conflicts between references. When they get asked depends on the tier:
@@ -95,7 +108,7 @@ Questions go through the agent's built-in question tool: the clickable card Clau
 |---|---|
 | One sentence, at most 200 characters, ending in "?" | VS Code's limit; Gemini and Kimi expect a question mark |
 | A unique header of at most 12 characters | The tightest limit (Claude Code, Codex, Kimi); VS Code keys answers by header |
-| 2–3 options, single-select, labels of 1–5 words | Codex allows only 2–3 options; several tools have no multi-select. The effort question has four; where a tool stops at three, Full Throttle is typed |
+| 2–3 options, single-select, labels of 1–5 words | Codex allows only 2–3 options; several tools have no multi-select. |
 | Recommended option first, labelled "(Recommended)" | The convention in Codex and OpenCode, and it lets you accept with one click |
 | Descriptions optional, never essential | Cline, Roo, Amp and Factory show plain options without descriptions |
 | No "Other" option | Every tool adds free-text entry itself |
@@ -119,6 +132,8 @@ Field knowledge ends up in the plan's **Pitfalls** section with a source and a c
 **Claims, not topics.** "Research the database" has no end; "does this driver support savepoints in the version we'd pin?" does. Working from claims is what lets the agent stop without leaving gaps. All the claims go into the first batch; later batches only cover what it left open. For the same reason the agent accepts a search snippet that answers the claim and opens a page only when the snippet doesn't.
 
 **Versions are checked, not remembered.** A model's training data always lags the ecosystem. The skill makes the agent look up current versions instead of writing down the ones it remembers.
+
+**Some claims need to be seen.** No source says whether an animation feels right or a layout holds together. When the answer would change a requirement or several phases, the agent builds a throwaway prototype in a temp folder and you judge it in step 5. Otherwise the phase that needs it starts with the prototype. Much of what past builds changed against their plan was of this kind.
 
 **Some claims need running code.** When no source settles a claim, the agent tests it, with all such claims in one script. Limiting this further made runs faster, but both medium test plans then shipped a concurrency bug ([results](../evals/results.md)).
 
@@ -159,7 +174,8 @@ The template is fixed, so every Master Plan reads the same way and you know wher
 | Edge Cases | One table: each case (E1, …), the requirements it applies to, expected behavior, the test that proves it | Happy-path-only plans produce happy-path-only code |
 | Tech Stack | Layer, choice, pinned version, the requirement it serves | Every choice traces to a requirement |
 | Architecture | Components, data model, data flow, contracts, state, error handling, a diagram when the shape is non-trivial | The part implementers get wrong when it's left implicit |
-| Implementation Phases | Ordered steps, files touched, a completion criterion per phase | Each phase can be run and verified on its own, even in a fresh session |
+| Implementation Phases | Ordered steps, files touched, a completion criterion per phase. The unknown that could change the most comes first, and steps that need you sit at the start or the end, so an unattended build doesn't stall halfway; at tier L, phases after the first working slice are outlines | Each phase can be run and verified on its own, even in a fresh session |
+| Build Rules, Build Log | How to build from this plan, and a row per finished phase | A fresh session has only the plan, so [the plan carries them](#the-build) |
 | Pitfalls | Sourced field-knowledge gotchas with countermeasures | Carries the "real-experience" research into execution |
 | Verification | Commands, manual checks, and proof for each requirement no edge case test covers | Says how "done" is proven, not just declared |
 | Risks | Likelihood, impact, mitigation | Lets you weigh the plan before committing to it |
@@ -203,7 +219,11 @@ Close calls are stated as close calls, with the trade-off and the deciding facto
 
 ### The review
 
-At High the agent rereads the finished draft as someone who has only the plan, and fixes every step that needs a guess. At Full Throttle it then sends up to three read-only subagents, each with one job: break the design, dry-run the phases against the real code, and check that the sources say what the plan claims. The agent verifies each finding before changing the plan, and lists what is still open after three rounds under Risks.
+When the task has a [hazard](#hazards), one independent subagent, the skeptic, gets the plan, the project and the hazards, and tries to break the design there: two runs at once, a crash between two steps, the same request twice. One round, at most eight findings.
+
+**Why a subagent here, when they are avoided elsewhere:** the author of a plan reads past its gaps. The skeptic has nothing but the file, and its job is narrow enough to stay cheap.
+
+At High the agent first rereads the finished draft as someone who has only the plan, and fixes every step that needs a guess. At Full Throttle it then sends up to three read-only subagents, each with one job: break the design, dry-run the phases against the real code, and check that the sources say what the plan claims. The agent verifies each finding before changing the plan, and lists what is still open after three rounds under Risks.
 
 ### Session skills
 
@@ -241,6 +261,18 @@ Only an explicit confirmation counts; then the DRAFT line comes off. Building st
 
 **Why a file at all:** implementation often runs better in a fresh session that reads only the plan, without the research transcript. The file is that hand-off.
 
+## The build
+
+**What happens:** every plan carries two sections copied from `references/build.md`. The **Build Rules** say how to work through the phases: read the phase and the log, build, prove, log. The **Build Log** gets one row per finished phase, with the proof that was run, every departure and its reason, and what is still open.
+
+**Why the plan carries them:** the build often happens in a fresh session, or in another agent, that never loaded this skill.
+
+**Locked and free:** requirements, edge cases, contracts, data shapes and your decisions are locked. The agent asks before it departs from one. Names, file layout and internals are free: builds changed them all the time, and a plan that fixes them only makes the builder choose between a worse structure and a broken promise. A criterion that fails twice for the same reason counts as a departure, so the agent stops hammering on a plan that is wrong. Loosening a test until it passes counts too: in the first tier L eval the builder missed a speed limit and then subtracted the slow part in its test.
+
+**Outlines at tier L:** phases after the first working slice hold only a goal, the IDs they build and a criterion. The builder writes their steps on reaching them. Steps written weeks of work ahead describe code that doesn't exist yet, and the first phases change it.
+
+**Lessons:** after the last phase the agent looks through the log for departures the plan could have foreseen and adds up to three to `master-plans/LESSONS.md`. A build without such a departure adds nothing.
+
 ## How the agent finds the skill
 
 The skill's `description` frontmatter is what decides when the skill fires. Most agents keep it in context in every session:
@@ -269,4 +301,4 @@ The skill is written against the [Agent Skills spec](https://agentskills.io/spec
 - **Tools named by what they do.** "Your question tool", "your web search and fetch tools", "subagents if your agent has them", with real tool names only as examples.
 - **A fallback for every capability.** No question tool: numbered questions. No web: the Unverified section. No subagents: one topic at a time. No file writing: the full plan in chat. Headless: leave the draft and stop.
 - **One folder per skill.** `skills/master-plan/SKILL.md`, so the folder name always matches `name`, which the spec and strict validators require.
-- **`SKILL.md` stays under 5,000 tokens.** The [spec recommends it](https://agentskills.io/specification), and after a conversation is compacted Claude Code [restores only the first 5,000](https://code.claude.com/docs/en/skills) of a skill, which would cut off step 7. That is why the rules only High and Full Throttle need are in their own file.
+- **`SKILL.md` stays under 5,000 tokens.** The [spec recommends it](https://agentskills.io/specification), and after a conversation is compacted Claude Code [restores only the first 5,000](https://code.claude.com/docs/en/skills) of a skill, which would cut off step 7. That is why everything only some runs need is in `references/`. Step 6 reads its files in one batch, so they cost one round trip.

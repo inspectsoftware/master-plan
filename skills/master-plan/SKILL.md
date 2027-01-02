@@ -17,21 +17,18 @@ Where your agent lacks a tool, take the step's fallback.
 
 ## Effort
 
-The user picks how hard to work on the plan: the **effort**. Settle it before step 1.
+How hard to work on the plan.
 
-- **Named in the prompt** (`high: <seed>`, "effort low", "full throttle"): use it, say so in one line, and leave it out of the seed. The word has to be about the plan: "low-latency chat" and "high score table" name no effort.
-- **Not named**: ask one question in the question format (step 3), header "Effort", with all four levels as options, Medium recommended. Where the tool caps options at 3, leave out Full Throttle and say in the question that it can be typed.
-- **No way to get an answer**: Medium, recorded under Assumptions.
+- **Named in the prompt** (`high: <seed>`, "effort low", "full throttle"): use it and leave it out of the seed. The word has to be about the plan: "low-latency chat" and "high score table" name no effort.
+- **Not named**: start at Medium. Once step 2 has sized the task, go to High if it is tier L and has a hazard. Low and Full Throttle are the user's to name.
 
-Medium runs the steps exactly as written. Low changes only this:
+Tell the user the level, why, and that naming another changes it, all in one line, and keep working.
 
-- **Research** (step 4): 1 batch at any tier, yourself. Mark what it leaves open `UNVERIFIED (low effort)`.
-- **Grill** (steps 3, 5): one round in total, for the decisions that change what gets built. The rest go under Assumptions.
-- **Draft** (step 6): Tier S sections plus Unverified. Edge cases only where data is lost, security breaks, or a requirement or existing user breaks. Stack Verdict: Fit and the strongest rival.
+Medium runs the steps exactly as written. The other levels change them: once the level is set, read `references/low-effort.md`, or `references/high-effort.md` for High and Full Throttle, in this skill's folder.
 
-**High and Full Throttle** do more in most steps and write **session skills**, which the user keeps or removes at the end. Once the level is set, read `references/high-effort.md` in this skill's folder and apply it on top of the steps. If it is missing, say so and run Medium.
+When a file in `references/` is missing, say so and go on without what it adds.
 
-The tier measures the task; the effort is the user's choice and holds at any tier. Every level stays grounded, gated, and bound by each "Done when". A change mid-run applies from the current step on; raised after the draft, do what the new level adds to the earlier steps, then edit the plan.
+Every level stays grounded, gated, and bound by each "Done when". When the level rises mid-run, do what it adds to the earlier steps, then go on.
 
 ## 1. Read the references
 
@@ -52,6 +49,7 @@ If the working directory holds a project, read what bears on the seed, in one ba
 - Entry points, layout, the code the seed touches, and its tests.
 - `README`, agent instructions (`AGENTS.md`, `CLAUDE.md`, rules folders), ADRs, recent `git log`.
 - Earlier plans in `master-plans/` (and a legacy root `MASTER-PLAN.md`) that touch the seed: build on their decisions or name the departure. A plan still marked DRAFT decided nothing.
+- `master-plans/LESSONS.md`: what earlier plans here got wrong. Apply each lesson that fits.
 
 Use read-only subagents, one per area, only when the relevant code will not fit in two batches.
 
@@ -65,7 +63,9 @@ Then pick the **tier**, the higher one when torn:
 
 The tier bounds breadth, never rigor: past the budget, keep going until the "Done when" holds (at Low, by marking). Re-tier when an answer changes the scope.
 
-Done when every statement about the project cites a `path:line` or command output, you can name the conventions (style, patterns, tests) to follow, and the tier is set.
+A **hazard** is money, saved data, auth or secrets, concurrency, or anything that cannot be undone. Name each one the task touches: it earns the draft an independent review at every effort (step 6).
+
+Done when every statement about the project cites a `path:line` or command output, you can name the conventions (style, patterns, tests) to follow, and the tier and hazards are set.
 
 ## 3. Grill: round 1
 
@@ -96,12 +96,14 @@ List the claims the plan will rest on: each technology, API, protocol, platform,
 - **Project facts** come from step 2; cite the `path:line`.
 - **Primary sources** settle the rest: official docs, release notes, changelogs, specs, source code. Check versions as of today; model memory lags.
 - **Field knowledge**: for every new or upgraded dependency, at least one search for known issues, regressions, limits, and migration notes.
+- **Running code** settles what no source does: test all such claims in one script, in one of these batches.
+- **Seeing** settles how something looks, moves, sounds, or feels. When the answer would change a requirement or several phases, build a throwaway **prototype** in a temp folder now and let the user judge it in step 5. Otherwise the phase that needs it starts with the prototype.
 
-Put the whole claim list into the first batch; later batches cover what it left open. Accept a snippet that answers the claim; when you open a page, ask for the passage that answers it, and open each page once. When only running code settles some claims, test them all in one script, in one of these batches. When a web tool fails or runs out of credits, switch to another. Without web access, mark each unchecked claim `UNVERIFIED (no web access)`.
+Put the whole claim list into the first batch; later batches cover what it left open. Accept a snippet that answers the claim; when you open a page, ask for the passage that answers it, and open each page once. When a web tool fails or runs out of credits, switch to another. Without web access, mark each unchecked claim `UNVERIFIED (no web access)`.
 
 **Subagent brief**: the claims to settle, what is known, the batch budget, and the reply format: one line per claim, `claim | source URL | gotcha`, at most 300 words. Use a faster model for them where your agent allows; judgment (grill, Stack Verdict, writing) stays with you.
 
-Done when every claim carries a source link, a `path:line`, or an UNVERIFIED mark, and you have collected the gotchas that would bite this task.
+Done when every claim carries a source link, a `path:line`, a run or prototype result, the phase that prototypes it, or an UNVERIFIED mark, and you have collected the gotchas that would bite this task.
 
 ## 5. Grill: remaining rounds
 
@@ -110,6 +112,12 @@ Ask what step 3 carried over and what research opened: stack choices, trade-offs
 Done when no decision is silently assumed: each is answered by the user, or listed under Assumptions with your recommended default.
 
 ## 6. Write the draft
+
+Read, in one batch, the files in `references/` this plan needs:
+
+- `build.md`: always.
+- `stack-verdict.md`: when a stack choice is new, changed, or a close call.
+- `review.md`: when the task has a hazard, and always at High and Full Throttle. Once the draft is written, review it as the file says.
 
 After the last answer, sweep the edge cases (below) and settle any claim still open, then write the plan once, in one call, straight to `master-plans/YYYY-MM-DD-<slug>.md` in the project root (or working directory): today's date, a slug of 2–5 lowercase hyphenated words, `-2`, `-3` appended when taken. Leave existing plans as they are.
 
@@ -123,7 +131,7 @@ State each fact in the section that owns it and point to it by ID elsewhere. Dro
 ## Unverified
 Each UNVERIFIED claim and what would verify it.
 ## Objective
-What changes, for whom, the observable outcome that marks it done. Tier and effort.
+What changes, for whom, the observable outcome that marks it done. Tier, effort, hazards.
 ## References
 R1, R2, ...: what each contributed and where the plan uses it.
 ## Context
@@ -135,9 +143,12 @@ Table: ID (E1, ...) | requirements | case | expected behavior | test that proves
 ## Tech Stack
 Table: layer | choice | pinned version | requirement it serves. Then the Stack Verdict.
 ## Architecture
-Components, data model, data flow, interfaces and API contracts, state, error handling. A diagram where the shape is non-trivial.
+Components, data model, data flow, interfaces and API contracts, state, error handling. A diagram where the shape is non-trivial. Detail what crosses components; internals are the builder's.
 ## Implementation Phases
-Ordered. Each: concrete steps, files touched, requirement IDs, a checkable completion criterion.
+Ordered, the unknown that could change the most first; anything that needs the user (approval, account, device) sits at the start or the end. Each: concrete steps, files touched, requirement and edge case IDs, a checkable completion criterion. Tier L: full steps up to the first working slice; each later phase is an **outline** (goal, IDs, criterion) that the builder details on reaching it.
+## Build Rules
+## Build Log
+Both copied from `build.md`.
 ## Pitfalls
 Gotchas for this stack and task, each with source and countermeasure.
 ## Verification
@@ -150,17 +161,6 @@ Every decision and behavior change the user did not confirm, with the default ta
 ## Sources
 S1, S2, ...: each link once; the plan cites [S1].
 ```
-
-### Stack Verdict
-
-Show with merciless accuracy that the stack fits this project best. Each choice that is new, changed, or a close call gets:
-
-1. **Fit**: the requirements it satisfies, and how (feature, benchmark, ecosystem fact), with sources.
-2. **Rivals**: the serious alternatives, each with its concrete disqualifier here. "More popular" is none; "no SSR streaming, which F4 needs" is.
-3. **Cost**: its real weaknesses for this project and why they are acceptable.
-4. **Existing stack**: the tool already in use is the baseline; a switch names the requirement it fails and the migration cost.
-
-A tool the project keeps gets one line: its `path:line` and the requirements it serves. State a close call plainly, with the deciding factor. A justification that would hold for any project has failed: rewrite it until it names this project's requirements.
 
 ### Edge case sweep
 
@@ -175,11 +175,11 @@ Sweep every requirement against each class and record every case that applies. W
 - **Presentation**: every viewport and orientation, long or translated text, RTL, keyboard and screen reader, reduced motion, dark mode.
 - **Data lifecycle**: damaged or hand-edited data, existing data under a new schema, leftovers and backups from an earlier run, deletion, very large datasets, import and export.
 
-Done when every section is filled, every reference is cited or noted, every requirement has its edge cases or an explicit "none", every phase has a completion criterion, every stack choice survives its Stack Verdict, and, at High and Full Throttle, the review is done.
+Done when every section is filled, every reference is cited or noted, every requirement has its edge cases or an explicit "none", every phase has a completion criterion, every stack choice survives its Stack Verdict, and any review that applies is done.
 
 ## 7. Confirm
 
-Reply with the **summary**: file path, objective, tier, effort, what the review changed and the session skills (if any), one line per stack choice with its deciding factor, phase names, counts of requirements and edge cases, then Unverified and Assumptions in full. Then ask one question in the question format, with these options:
+Reply with the **summary**: file path, objective, tier, effort, hazards, what the review changed and the session skills (if any), one line per stack choice with its deciding factor, phase names, counts of requirements and edge cases, then Unverified and Assumptions in full. Then ask one question in the question format, with these options:
 
 - "Confirm and start": build it now, here. Recommended for tiers S and M.
 - "Confirm only": keep the plan for later. Recommended for tier L.
@@ -189,6 +189,6 @@ For tier L, also give the line that starts a fresh session, `Implement <plan pat
 
 On a change, edit the affected sections in the file, reply with what changed, and ask again. Print the whole plan only on request.
 
-Only an explicit confirmation counts. On it, remove the DRAFT line and keep any edits the user made to the file. After "Confirm and start", build phase by phase, each to its completion criterion. If the plan lists session skills, follow that section through to its closing question. After "Confirm only", or a bare "yes" where no question card showed the options, name the path and stop.
+Only an explicit confirmation counts. On it, remove the DRAFT line and keep any edits the user made to the file. After "Confirm and start", build phase by phase as the plan's Build Rules say, through to their closing steps. After "Confirm only", or a bare "yes" where no question card showed the options, name the path and stop.
 
 **Fallbacks**: when you cannot write files, put the full plan in your reply. With no way to get an answer (a headless run), give the summary and stop; the file stays a DRAFT.

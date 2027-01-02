@@ -6,17 +6,8 @@ What these levels add to the steps in `SKILL.md`. A step not named here runs as 
 |---|---|---|
 | **Research** (step 4) | Twice the tier's batches. Each claim the design would fail without gets a second, independent source | No batch limit. Up to 3 subagents at once at any tier with separate topics. Second sources as in High, and every claim that running code can settle is run |
 | **Grill** (steps 3, 5) | Also ask about each assumption that is costly to reverse | Also ask about every remaining assumption |
-| **Review** (step 6) | Self-review | Independent review |
+| **Review** (step 6, `review.md`) | Self-review, plus a skeptic for a hazard | Self-review, then a panel |
 | **Session skills** (steps 2 to 7) | Yes | Yes |
-
-## Review
-
-Edit the written draft until it holds:
-
-- **Self-review** (High): reread the file once as the implementer who has only the plan. Fix every step that needs a guess, every requirement no phase builds, every edge case the design does not deliver, and every session skill line without its proof.
-- **Independent review** (Full Throttle): do the self-review, then send up to 3 read-only subagents at once, each given only the plan path, the project, and one job: break the design with edge cases; dry-run the phases against the real code; check that each cited source says what the plan and its session skills claim. Verify each finding yourself, fix the real ones, and send a new round until one finds nothing that changes the plan, 3 rounds at most. List findings still open under Risks. Without subagents, do each job yourself as a separate pass.
-
-A finding that turns on a user's decision is asked, never settled silently.
 
 ## Session skills
 
@@ -24,7 +15,7 @@ A **session skill** is a short skill you distill from what this run verified. It
 
 ### Gather (step 2)
 
-In the same batches, read what is already known about the seed: your agent's memory, the notes its instructions point to, installed skills that fit, and session skills an earlier plan still lists as undecided. Each entry is a claim: it counts once the project or a source confirms it.
+In the same batches, or in one more when the level was set after them, read what is already known about the seed: your agent's memory, the notes its instructions point to, installed skills that fit, and session skills an earlier plan still lists as undecided. Each entry is a claim: it counts once the project or a source confirms it.
 
 ### Write (end of step 4)
 
@@ -51,7 +42,7 @@ Status: undecided. Keep the skills below out of commits until the user decides.
 
 - Before each phase, read the skills that fit it by path, unless their text is still in your context. Give subagents the paths.
 - When the build proves a line wrong or finds something worth reusing, edit the skill.
-- After the last phase, or as soon as the user drops the plan, tell the user in one line what each skill holds and ask whether to keep them in this project, keep them for all projects, or remove them.
+- After the last phase and its lessons, or as soon as the user drops the plan, tell the user in one line what each skill holds and ask whether to keep them in this project, keep them for all projects, or remove them.
 - Keep: cut the lines that matter only to this plan, then move each folder into your agent's project or user skills folder. If the name is taken there, rename the folder and its `name` together. Say that the skill loads in the next session and is not committed. Remove: delete only the folders listed here, then their parent folder if it is empty.
 - Then replace this section with what was decided.
 - No clear answer, or the move is refused: leave the files, keep the status, and name the path.

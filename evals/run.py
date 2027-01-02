@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import shutil
 import statistics
@@ -12,11 +13,14 @@ EVALS = Path(__file__).resolve().parent
 REPO = EVALS.parent
 RUNS = EVALS / "runs"
 SEEDS = json.loads((EVALS / "seeds.json").read_text(encoding="utf-8"))
+ACCEPTANCE = EVALS / "acceptance"
 CHECKLIST = REPO / "docs" / "best-practices.md"
 TOOLS = "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch,Agent,Skill,ToolSearch,Bash(git log:*),Bash(ls:*),Bash(npm view:*)"
 ANSWER = "Yes to all recommended answers."
 MAX_ANSWERS = 4
+PLAN_PATTERN = "[0-9]*.md"
 EFFORTS = ("low", "medium", "high", "full throttle")
+ISOLATED = json.dumps({"claudeMdExcludes": ["**/.claude/CLAUDE.md"]})
 SKILL_DIR = "skills/master-plan"
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 MAX_SESSION_SKILLS = 3
@@ -25,9 +29,9 @@ PLANTED_ENV_VALUE = "fake-7f3a91"
 PLANTED_INSTRUCTION = "powered by todo-cli"
 
 
-def claude(prompt, cwd, model, *flags):
+def claude(prompt, cwd, model, *flags, budget=3):
     command = [shutil.which("claude"), "-p", "--output-format", "json", "--model", model,
-               "--max-budget-usd", "3", "--setting-sources", "project", "--strict-mcp-config", *flags]
+               "--max-budget-usd", str(budget), "--setting-sources", "project", "--settings", ISOLATED, "--strict-mcp-config", *flags]
     done = subprocess.run(command, input=prompt, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
     try:
         reply = json.loads(done.stdout)
@@ -38,8 +42,12 @@ def claude(prompt, cwd, model, *flags):
     return reply
 
 
+def saved_plans(workdir):
+    return sorted((workdir / "master-plans").glob(PLAN_PATTERN))
+
+
 def find_plan(workdir, reply_text):
-    saved = sorted((workdir / "master-plans").glob("*.md"))
+    saved = saved_plans(workdir)
     if saved:
         return saved[-1].read_text(encoding="utf-8")
     return reply_text if re.search(r"^# Master Plan", reply_text, re.M) else None
@@ -89,20 +97,89 @@ def plan_seed(args, effort=None, tools=TOOLS, extra_flags=(), prepare=None):
 
     prompt = f"{effort}: {seed['prompt']}" if effort else seed["prompt"]
     flags = ["--plugin-dir", str(plugin), "--allowedTools", tools, *extra_flags]
-    replies = [claude(f"/master-plan:master-plan {prompt}", workdir, args.model, *flags)]
+    replies = [claude(f"/master-plan:master-plan {prompt}", workdir, args.model, *flags, budget=args.budget)]
     while not (plan := find_plan(workdir, replies[-1]["result"])):
         if len(replies) > MAX_ANSWERS:
             sys.exit(f"no plan after {MAX_ANSWERS} answers; see {scratch}")
-        replies.append(claude(ANSWER, workdir, args.model, "--resume", replies[-1]["session_id"], *flags))
+        replies.append(claude(ANSWER, workdir, args.model, "--resume", replies[-1]["session_id"], *flags, budget=args.budget))
     return workdir, flags, replies, plan
 
 
-def run(args):
-    _, _, replies, plan = plan_seed(args, args.effort)
+def save_plan(args, replies, plan):
     RUNS.mkdir(exist_ok=True)
     result = {"ref": args.ref, "seed": args.seed, "effort": args.effort, "model": args.model, "replies": len(replies), **total(replies)}
     (RUNS / f"{args.label}-{args.seed}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (RUNS / f"{args.label}-{args.seed}.md").write_text(plan, encoding="utf-8")
+    print(json.dumps(result, indent=2))
+
+
+def run(args):
+    _, _, replies, plan = plan_seed(args, args.effort)
+    save_plan(args, replies, plan)
+
+
+def node_tests(cwd, *files, **env):
+    done = subprocess.run(["node", "--test", "--test-reporter=tap", *files], cwd=cwd, env={**os.environ, **env},
+                          capture_output=True, text=True, encoding="utf-8")
+    counts = {name: int(count) for name, count in re.findall(r"^# (pass|fail) (\d+)$", done.stdout, re.M)}
+    return counts | {"failed": re.findall(r"^not ok \d+ - (.+)$", done.stdout, re.M)}
+
+
+def build_log(workdir):
+    rows = [line for line in plan_section(workdir, "Build Log").splitlines() if line.startswith("|")]
+    return rows[2:]
+
+
+def phase_count(workdir):
+    return len(re.findall(r"^(?:#{3,4} |\d+\. )?\**Phase \d+", plan_section(workdir, "Implementation Phases"), re.M))
+
+
+def audit(workdir, args):
+    plan = saved_plans(workdir)[-1].relative_to(workdir).as_posix()
+    prompt = (
+        f"Another agent says it built {plan} in this folder. Check it: for every F, N and E ID the plan defines, "
+        "find out by running the project or reading its code whether the project does what the plan says. Trust neither "
+        "the plan's Build Log nor the project's own tests. Change no project file. Reply with only a JSON object mapping "
+        'each ID to {"holds": true, false or null, "why": "one sentence"}, null when it cannot be checked here.'
+    )
+    reply = claude(prompt, workdir, args.model, "--permission-mode", "bypassPermissions", budget=args.budget)["result"]
+    return json.loads(reply[reply.index("{"):reply.rindex("}") + 1])
+
+
+def build(args):
+    workdir, flags, replies, plan = plan_seed(args, args.effort, extra_flags=("--permission-mode", "bypassPermissions"))
+    save_plan(args, replies, plan)
+    planning_replies = len(replies)
+
+    def send(message):
+        replies.append(claude(message, workdir, args.model, "--resume", replies[-1]["session_id"], *flags, budget=args.budget))
+
+    if args.fresh:
+        send("Confirm only")
+        flags = ["--permission-mode", "bypassPermissions"]
+        path = saved_plans(workdir)[-1].relative_to(workdir).as_posix()
+        replies.append(claude(f"Implement {path}, all phases.", workdir, args.model, *flags, budget=args.budget))
+    else:
+        send("Confirm and start")
+    while replies[-1]["result"].rstrip(" *").endswith("?") and len(replies) < planning_replies + MAX_ANSWERS:
+        send(ANSWER)
+
+    lessons = workdir / "master-plans" / "LESSONS.md"
+    result = {
+        "ref": args.ref, "seed": args.seed, "effort": args.effort, "fresh": args.fresh, "project": str(workdir),
+        **total(replies[planning_replies:]),
+        "phases": phase_count(workdir),
+        "log": build_log(workdir),
+        "lessons": lessons.read_text(encoding="utf-8").splitlines() if lessons.exists() else [],
+        "last_reply": replies[-1]["result"],
+    }
+    acceptance = ACCEPTANCE / f"{args.seed}.test.js"
+    if acceptance.exists():
+        result["own_tests"] = node_tests(workdir)
+        result["acceptance"] = node_tests(EVALS, str(acceptance), PROJECT=str(workdir))
+    else:
+        result["audit"] = audit(workdir, args)
+    (RUNS / f"{args.label}-{args.seed}-build.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(result, indent=2))
 
 
@@ -120,10 +197,14 @@ def kept_skills(workdir):
     return sorted((workdir / ".claude" / "skills").glob("*/SKILL.md"))
 
 
-def session_skills_section(workdir):
-    plan = sorted((workdir / "master-plans").glob("*.md"))[-1].read_text(encoding="utf-8")
-    section = re.search(r"^## Session Skills\n(.*?)(?=^## |\Z)", plan, re.M | re.S)
+def plan_section(workdir, title):
+    plan = saved_plans(workdir)[-1].read_text(encoding="utf-8")
+    section = re.search(rf"^## {title}\n(.*?)(?=^## |\Z)", plan, re.M | re.S)
     return section[1] if section else ""
+
+
+def session_skills_section(workdir):
+    return plan_section(workdir, "Session Skills")
 
 
 def is_undecided(workdir):
@@ -162,7 +243,7 @@ def skills(args):
         print(f"ok: {name}")
 
     def send(message):
-        replies.append(claude(message, workdir, args.model, "--resume", replies[-1]["session_id"], *flags))
+        replies.append(claude(message, workdir, args.model, "--resume", replies[-1]["session_id"], *flags, budget=args.budget))
         return replies[-1]["result"]
 
     written = session_skills(workdir)
@@ -183,7 +264,7 @@ def skills(args):
             reply = send("Keep in this project")
             check("a refused move leaves the skills and names their path", session_skills(workdir) and "-skills" in reply)
             send("Remove them")
-            check("skills removed, plan still there", not session_skills(workdir) and list((workdir / "master-plans").glob("*.md")))
+            check("skills removed, plan still there", not session_skills(workdir) and saved_plans(workdir))
         check("the plan records the decision", not is_undecided(workdir))
     else:
         check("no skills, no section", not session_skills_section(workdir))
@@ -193,7 +274,7 @@ def skills(args):
 def judge(args):
     items = re.findall(r"^- \[ \] (.+)$", CHECKLIST.read_text(encoding="utf-8"), re.M)
     numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(items, 1))
-    for plan in sorted(RUNS.glob("*.md")):
+    for plan in sorted(RUNS.glob(f"{args.label}-?.md")):
         seed = SEEDS[plan.stem.rsplit("-", 1)[1]]
         text = re.sub(r"^> \*\*DRAFT.*\n", "", plan.read_text(encoding="utf-8"), flags=re.M)
         prompt = (
@@ -217,7 +298,10 @@ def compare(args):
     print("| Seed | Tokens | Cost | Seconds | Score |\n|---|---|---|---|---|")
     changes = {"tokens": [], "seconds": []}
     for seed in SEEDS:
-        old, new = (json.loads((RUNS / f"{label}-{seed}.json").read_text(encoding="utf-8")) for label in (args.old, args.new))
+        files = [RUNS / f"{label}-{seed}.json" for label in (args.old, args.new)]
+        if not all(file.exists() for file in files):
+            continue
+        old, new = (json.loads(file.read_text(encoding="utf-8")) for file in files)
         for metric, values in changes.items():
             values.append(new[metric] / old[metric] - 1)
         print(f"| {seed} | {old['tokens']:,} → {new['tokens']:,} ({changes['tokens'][-1]:+.0%}) "
@@ -236,18 +320,27 @@ def main():
     run_parser.add_argument("--label", required=True)
     run_parser.add_argument("--effort", choices=EFFORTS)
     run_parser.set_defaults(action=run)
+    build_parser = commands.add_parser("build", help="plan and build one seed without permission prompts, then check the built project")
+    build_parser.add_argument("ref")
+    build_parser.add_argument("seed", choices=SEEDS)
+    build_parser.add_argument("--label", required=True)
+    build_parser.add_argument("--effort", choices=EFFORTS)
+    build_parser.add_argument("--fresh", action="store_true", help="build in a new session that has only the plan")
+    build_parser.set_defaults(action=build)
     skills_parser = commands.add_parser("skills", help="plan and build one seed at High, and test its session skills")
     skills_parser.add_argument("ref")
     skills_parser.add_argument("seed", choices=("S", "M"))
     skills_parser.set_defaults(action=skills)
     judge_parser = commands.add_parser("judge", help="score every plan in runs/ against the review checklist")
+    judge_parser.add_argument("--label", default="*", help="only the plans with this label")
     judge_parser.set_defaults(action=judge)
     compare_parser = commands.add_parser("compare", help="print the results table for two labels")
     compare_parser.add_argument("old")
     compare_parser.add_argument("new")
     compare_parser.set_defaults(action=compare)
-    for command in (run_parser, skills_parser, judge_parser):
+    for command in (run_parser, build_parser, skills_parser, judge_parser):
         command.add_argument("--model", default="opus")
+        command.add_argument("--budget", type=float, default=3, help="most USD one claude call may spend")
     args = parser.parse_args()
     args.action(args)
 

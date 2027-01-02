@@ -52,10 +52,10 @@ Both work. The second one skips about two grill rounds and gets a more specific 
 
 ### Choosing the effort
 
-Put the level in front of the seed, `/master-plan low: …`, or pick it from the card.
+Put the level in front of the seed: `/master-plan low: …`. Without one the agent takes Medium, or High for a large task with a [hazard](how-it-works.md#hazards).
 
 - **Low** when you know the stack and mostly want the decisions and steps written down. Read the Unverified section before you confirm.
-- **Medium** when in doubt.
+- **Medium** when in doubt. A task with a hazard gets an independent review here too.
 - **High** when a mistake is hard to undo: payments, auth, data migrations, a stack nobody on the project knows.
 - **Full Throttle** when a wrong plan would cost days. Expect a long run and heavy token use.
 
@@ -119,14 +119,16 @@ Strong (names this project):
 - **Start from the card.** "Confirm and start" builds right away, which suits small and medium plans.
 - **Go phase by phase.** Each phase has a completion criterion. Hold the agent to it before starting the next one.
 - **Use a fresh session for big plans.** Pick "Confirm only"; the plan is in `master-plans/YYYY-MM-DD-<slug>.md`. A new session that starts from "implement master-plans/2026-12-15-qa-channel.md phase 2" gets the plan without the research transcript taking up context.
-- **Update the plan when reality disagrees.** If implementation shows a wrong assumption, have the agent edit the plan file before moving on, so the file stays true for later phases and later sessions.
+- **Read the Build Log.** One row per phase: the proof, what was built differently and why, and what is still open. "Open" is your list of things only you can test.
+- **Expect a question when something locked has to change.** The plan's Build Rules let the agent change names and internals by itself, but not requirements, edge cases, contracts or your decisions.
+- **Glance at `master-plans/LESSONS.md`** now and then. Every later plan in this project reads it, so correct a wrong line or delete it.
 - **Answer the question about the session skills.** After the last phase at High or Full Throttle, the agent lists what each skill holds. Keep one if you would want it in the next task, and read it first: a kept skill is an instruction for every later session. You can mix: "keep only the first".
 - **Commit the plan with the code**, but not a `-skills` folder you haven't decided on. The plan records why the stack and architecture look the way they do.
 - **Keep every plan.** Each one gets its own dated file, and new plans read the earlier ones in `master-plans/` that touch the same area, so the folder becomes a decision log. A root `MASTER-PLAN.md` from older versions of the skill is left alone; move it into `master-plans/` yourself if you want it with the rest.
 
 ## Customizing the skill
 
-The skill is two plain Markdown files: `skills/master-plan/SKILL.md`, and `skills/master-plan/references/high-effort.md` for what High and Full Throttle add. Fork the repo, or edit your installed copy.
+The skill is plain Markdown: `skills/master-plan/SKILL.md` has the steps, and the files in `skills/master-plan/references/` hold what only some runs need. Fork the repo, or edit your installed copy.
 
 **Safe to change:**
 
@@ -144,7 +146,8 @@ The skill is two plain Markdown files: `skills/master-plan/SKILL.md`, and `skill
 - The edge case sweep's fixed list. Replacing it with "consider edge cases" brings back happy-path plans; add classes freely, but keep the list.
 - The DRAFT line, removed only after approval. It is what stops a later session from building an unreviewed plan.
 - The tier table's rule that it bounds breadth, not rigor. Letting a tier relax the "Done when" lines makes small plans unreliable.
-- The batching rule, and no subagents below tier L except at Full Throttle. In testing, one lone research subagent used more tokens than the main agent needed for the same research.
+- The batching rule, and no research subagents below tier L except at Full Throttle. In testing, one lone research subagent used more tokens than the main agent needed for the same research.
+- The Build Rules in `references/build.md`. They are copied into every plan, so they have to make sense to an agent that never saw the skill, and every line is paid for in every plan.
 - The question format. Its limits (2–3 options, 12-character headers, "(Recommended)" first, no "Other") are the common ground of every agent's question tool; loosening them breaks cards on the strictest agents.
 - The size of `SKILL.md`. It is just under 5,000 tokens, and Claude Code restores no more than that after compacting a conversation, so a longer file loses step 7. Put rules that only some runs need into `references/`. To measure it, send the text through `claude -p --output-format json --tools ""`, once with it and once without, and compare the input tokens, cached ones included.
 - The proof on every session skill line, and the limit of three. Skills written from model memory [make results worse](https://arxiv.org/html/2602.12670v1).
@@ -166,8 +169,8 @@ Keep the `description` short: most agents keep it in context in every session.
 | An attached image isn't reflected in the plan | Step 1 skimmed or skipped it | Point at it: "R2 isn't cited anywhere, redo step 1 for it" |
 | Plan is huge for a small task | The task was sized too high, or didn't need a Master Plan | Say "tier S" or pick Low effort, or skip the skill; see "When to use it" |
 | Research feels thin for a risky task | The task was sized too low, or the effort is too low for the risk | Say "tier L" in your prompt or in round 1, or raise the effort to High |
-| It asks for the effort every time | No level was named | Name it in the prompt: `/master-plan medium: …` |
-| The agent says `high-effort.md` is missing | Only `SKILL.md` was copied | Install the whole `master-plan` folder, including `references/` |
+| It picked an effort you didn't want | No level was named | Say the level ("medium"), or name it in the prompt: `/master-plan medium: …` |
+| The agent says a file in `references/` is missing | Only `SKILL.md` was copied | Install the whole `master-plan` folder, including `references/` |
 | A plan lists undecided session skills | The build ended before you answered, or the move into the skills folder was refused | Tell the agent to keep or remove them, or delete the plan's `-skills` folder |
 | A skill you kept doesn't show up | Many agents read their skills folder only at the start | Start a new session |
 | A plan file says DRAFT | It was never confirmed (an abandoned or headless run) | Review and confirm it, or delete it; later plans don't treat it as decided |

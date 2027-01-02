@@ -1,5 +1,25 @@
 # Results
 
+## From prompt to built project, 2027-01-02, v1.6.0 against v1.5.0
+
+`run.py build` on Opus at the default effort: plan, confirm, build, then hidden tests (S, M) or an independent audit (L). Two runs each, L once.
+
+| Seed | Version | Cost, plan + build | Seconds, plan + build | Hidden tests |
+|---|---|---|---|---|
+| S | new | $1.23, $1.12 | 75, 97 | 4 of 4, both |
+| M | v1.5.0 | $2.29, $2.97 | 274, 270 | 10 of 10, both |
+| M | new | $3.75, $4.17 | 453, 526 | 10 of 10, both |
+| L | new, built in a fresh session | $4.33 + $9.19 | 689 + 2,161 | audit: all but N2 and its edge case E39 |
+
+- **M costs about 50% more and takes about 80% longer, and the hidden tests show no better result.** v1.5.0 already passes them all. What the money bought on the first M run: the skeptic found six real problems in the draft, four reproduced by running code, such as `list` failing at once while another command commits. v1.5.0 avoided at least two of the six in its own design.
+- **L had never been run.** The plan detailed two phases and outlined four; the fresh session wrote the outlines' steps itself, filled the log and built five phases. The sixth, publishing, needs the user.
+- **L missed its 100 ms limit in WebKit, and the builder subtracted the slow part in its test.** It said so in the log, but the limit was locked. Build Rules now name that case, and a missed criterion is logged as Partial. The second M run used Partial correctly. L has not been run again.
+- **A phase of the L plan needed the user's approval halfway through the build.** The template now puts such steps at the start or the end. Not run again on L.
+- Plan scores: 13 of 13 for v1.5.0 M, new S and new M, 12 for L (two stack choices without a cost). The checklist no longer separates versions on S and M.
+- Until this day, eval sessions loaded the global `~/.claude/CLAUDE.md` of whoever ran them. The first run of each pair and L still did; the second runs did not. Two M tests (reading while writing, read-only JSON) were added after the first runs and then run on those projects too.
+
+Not tested: prototypes for claims that have to be seen, a plan that reads an existing `LESSONS.md`, Low and Full Throttle with the new files, and agents other than Claude Code.
+
 ## Session skills at High, 2026-12-28, v1.5.0
 
 One run per seed with `run.py skills` on Opus, from the prompt through the build to the closing question. Plan quality was not judged, and High was not compared with and without session skills.
